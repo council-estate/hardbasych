@@ -113,6 +113,7 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
                 notes = template?.notes.orEmpty()
             )
         )
+        sessionDao.deleteOtherUnfinishedSessions(sessionId)
 
         templateExercises.sortedBy { it.orderIndex }.forEachIndexed { index, item ->
             val logId = sessionDao.insertExerciseLog(
@@ -139,9 +140,9 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
         sessionId
     }
 
-    override suspend fun startEmptyWorkout(name: String): Long {
+    override suspend fun startEmptyWorkout(name: String): Long = database.withTransaction {
         val now = System.currentTimeMillis()
-        return sessionDao.insertSession(
+        val sessionId = sessionDao.insertSession(
             WorkoutSessionEntity(
                 templateId = null,
                 name = name.trim().ifEmpty { "Свободная тренировка" },
@@ -150,6 +151,8 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
                 notes = ""
             )
         )
+        sessionDao.deleteOtherUnfinishedSessions(sessionId)
+        sessionId
     }
 
     override suspend fun addExerciseToSession(sessionId: Long, exerciseId: Long): Long =
@@ -307,14 +310,16 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
             } else {
                 maxOf(now, finalStartedAt + 60_000L)
             }
+            val finalNotes = notes?.trim() ?: existing.notes
 
-            sessionDao.updateSession(
-                existing.copy(
-                    startedAt = finalStartedAt,
-                    finishedAt = finalFinishedAt,
-                    notes = notes?.trim() ?: existing.notes
-                )
+            sessionDao.markSessionFinished(
+                sessionId = sessionId,
+                startedAt = finalStartedAt,
+                finishedAt = finalFinishedAt,
+                notes = finalNotes
             )
+            // Гарантируем, что не осталось «висящих» незавершённых дублей
+            sessionDao.deleteOtherUnfinishedSessions(sessionId)
 
             if (overrideStartedAt != null) {
                 val logs = sessionDao.getLogsForSession(sessionId)
@@ -330,7 +335,10 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun discardSession(sessionId: Long) {
-        sessionDao.deleteSessionById(sessionId)
+        database.withTransaction {
+            sessionDao.deleteSessionById(sessionId)
+            sessionDao.deleteOtherUnfinishedSessions(sessionId)
+        }
     }
 
     private fun WorkoutSessionEntity.toDomain(): WorkoutSession = WorkoutSession(

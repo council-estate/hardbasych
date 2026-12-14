@@ -47,6 +47,23 @@ interface WorkoutSessionDao {
     @Query("DELETE FROM workout_sessions WHERE id = :id")
     suspend fun deleteSessionById(id: Long)
 
+    @Query("DELETE FROM workout_sessions WHERE finishedAt IS NULL AND id != :excludeSessionId")
+    suspend fun deleteOtherUnfinishedSessions(excludeSessionId: Long)
+
+    @Query(
+        """
+        UPDATE workout_sessions
+        SET startedAt = :startedAt, finishedAt = :finishedAt, notes = :notes
+        WHERE id = :sessionId
+        """
+    )
+    suspend fun markSessionFinished(
+        sessionId: Long,
+        startedAt: Long,
+        finishedAt: Long,
+        notes: String
+    )
+
     @Query("SELECT * FROM exercise_logs WHERE sessionId = :sessionId ORDER BY orderIndex ASC, id ASC")
     fun observeLogsForSession(sessionId: Long): Flow<List<ExerciseLogEntity>>
 
