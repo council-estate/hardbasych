@@ -30,8 +30,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Timer
@@ -54,6 +58,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,6 +92,7 @@ import com.hardbasych.app.ui.theme.AccentTertiary
 import com.hardbasych.app.ui.theme.GlassBorderLight
 import com.hardbasych.app.ui.theme.GlassBorderSubtle
 import com.hardbasych.app.ui.theme.HardbasychRadii
+import com.hardbasych.app.ui.theme.LocalSlangMode
 import com.hardbasych.app.ui.theme.SuccessGreen
 import com.hardbasych.app.ui.theme.SurfaceDark
 import com.hardbasych.app.ui.theme.SurfaceGlass
@@ -109,11 +116,28 @@ fun ActiveWorkoutScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val allExercises by viewModel.allExercises.collectAsStateWithLifecycle()
+    val slangMode = LocalSlangMode.current
+    val isCoverScreen = LocalConfiguration.current.screenHeightDp < 480
 
     var showAddExerciseSheet by remember { mutableStateOf(false) }
     var showSupersetDialog by remember { mutableStateOf(false) }
     var showFinishDialog by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
+    var plateCalcTargetSet by remember { mutableStateOf<SetEntry?>(null) }
+
+    if (isCoverScreen) {
+        CoverScreenWorkoutContent(
+            uiState = uiState,
+            slangMode = slangMode,
+            onUpdateSet = viewModel::updateSetValues,
+            onToggleComplete = viewModel::toggleSetCompleted,
+            onAddSet = viewModel::addSetCopyPrevious,
+            onAdjustTimer = viewModel::adjustRestTimer,
+            onSkipTimer = viewModel::skipRestTimer,
+            onHapticTick = onHapticTick
+        )
+        return
+    }
 
     HardbasychBackdrop {
         Column(
@@ -207,10 +231,18 @@ fun ActiveWorkoutScreen(
                     val ghostSets = uiState.ghostSetsByExerciseId[log.exercise.id].orEmpty()
                     ActiveExerciseCard(
                         log = log,
+                        slangMode = slangMode,
                         ghostSets = ghostSets,
+                        prBadgesBySetId = uiState.prBadgesBySetId,
                         onUpdateSet = viewModel::updateSetValues,
                         onCycleSetType = viewModel::cycleSetType,
-                        onToggleComplete = viewModel::toggleSetCompleted,
+                        onToggleComplete = { set, ghost ->
+                            viewModel.toggleSetCompleted(log.exercise.id, set, ghost)
+                        },
+                        onOpenPlateCalc = { set ->
+                            onHapticClick()
+                            plateCalcTargetSet = set
+                        },
                         onAddSet = { viewModel.addSetCopyPrevious(log.id) },
                         onDeleteSet = { setId -> viewModel.deleteSet(setId, log.id) },
                         onRemoveExercise = {
@@ -287,6 +319,25 @@ fun ActiveWorkoutScreen(
                     }
                 }
             }
+        }
+    }
+
+    // Plate Calculator Quick Bottom Sheet
+    plateCalcTargetSet?.let { targetSet ->
+        ModalBottomSheet(
+            onDismissRequest = { plateCalcTargetSet = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = SurfaceDark
+        ) {
+            PlateCalculatorSheetContent(
+                initialWeightKg = targetSet.weight,
+                onApplyWeight = { newWeight ->
+                    viewModel.updateSetValues(targetSet.copy(weight = newWeight))
+                    plateCalcTargetSet = null
+                },
+                onHapticTick = onHapticTick,
+                onHapticConfirm = onHapticClick
+            )
         }
     }
 
@@ -488,10 +539,13 @@ private fun TimerChipButton(
 @Composable
 private fun ActiveExerciseCard(
     log: ActiveExerciseLog,
+    slangMode: Boolean,
     ghostSets: List<SetEntry>,
+    prBadgesBySetId: Map<Long, String>,
     onUpdateSet: (SetEntry) -> Unit,
     onCycleSetType: (SetEntry) -> Unit,
     onToggleComplete: (SetEntry, SetEntry?) -> Unit,
+    onOpenPlateCalc: (SetEntry) -> Unit,
     onAddSet: () -> Unit,
     onDeleteSet: (Long) -> Unit,
     onRemoveExercise: () -> Unit,
@@ -568,20 +622,34 @@ private fun ActiveExerciseCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = log.exercise.name,
+                    text = log.exercise.displayTitle(slangMode),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (log.exercise.slangName.isNotBlank() &&
-                    !log.exercise.slangName.equals(log.exercise.name, ignoreCase = true)
-                ) {
+                log.exercise.subtitleName(slangMode)?.let { sub ->
                     Text(
-                        text = "«${log.exercise.slangName}»",
+                        text = sub,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
+                }
+            }
+            if (log.exercise.metricType == MetricType.WEIGHT_REPS) {
+                val targetSetForCalc = log.sets.firstOrNull { !it.isCompleted } ?: log.sets.lastOrNull()
+                if (targetSetForCalc != null) {
+                    IconButton(
+                        onClick = { onOpenPlateCalc(targetSetForCalc) },
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FitnessCenter,
+                            contentDescription = "Калькулятор блинов",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
             IconButton(
@@ -611,10 +679,12 @@ private fun ActiveExerciseCard(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             log.sets.forEachIndexed { idx, setEntry ->
                 val ghostHint = ghostSets.getOrNull(idx)
+                val prBadge = prBadgesBySetId[setEntry.id]
                 SetEntryRow(
                     setEntry = setEntry,
                     metricType = log.exercise.metricType,
                     ghostHint = ghostHint,
+                    prBadge = prBadge,
                     canDelete = log.sets.size > 1,
                     onUpdateSet = onUpdateSet,
                     onCycleSetType = { onCycleSetType(setEntry) },
@@ -708,28 +778,57 @@ private fun SetEntryRow(
     setEntry: SetEntry,
     metricType: MetricType,
     ghostHint: SetEntry?,
+    prBadge: String? = null,
     canDelete: Boolean,
     onUpdateSet: (SetEntry) -> Unit,
     onCycleSetType: () -> Unit,
     onToggleComplete: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val rowBg = if (setEntry.isCompleted) {
-        SuccessGreen.copy(alpha = 0.12f)
-    } else {
-        Color.White.copy(alpha = 0.03f)
+    val prGold = Color(0xFFFACC15)
+    val rowBg = when {
+        prBadge != null -> prGold.copy(alpha = 0.14f)
+        setEntry.isCompleted -> SuccessGreen.copy(alpha = 0.12f)
+        else -> Color.White.copy(alpha = 0.03f)
     }
     val rowShape = remember { RoundedCornerShape(14.dp) }
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(rowShape)
             .background(rowBg)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .let {
+                if (prBadge != null) it.border(1.dp, prGold.copy(alpha = 0.65f), rowShape)
+                else it
+            }
+            .padding(horizontal = 4.dp, vertical = 6.dp)
     ) {
+        if (prBadge != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.EmojiEvents,
+                    contentDescription = null,
+                    tint = prGold,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = prBadge,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = prGold
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
         // Set Number / SetType badge
         val badgeText = when (setEntry.setType) {
             SetType.NORMAL -> "${setEntry.setNumber}"
@@ -868,6 +967,174 @@ private fun SetEntryRow(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                     modifier = Modifier.size(16.dp)
                 )
+            }
+        }
+        }
+    }
+}
+
+/**
+ * Компактный режим для внешнего экрана раскладушек (Cover Screen / Flip, height < 480dp):
+ * скрывает лишнюю шапку и навигацию, оставляя только текущее упражнение, ввод,
+ * кнопку завершения подхода и таймер отдыха.
+ */
+@Composable
+private fun CoverScreenWorkoutContent(
+    uiState: ActiveWorkoutUiState,
+    slangMode: Boolean,
+    onUpdateSet: (SetEntry) -> Unit,
+    onToggleComplete: (Long, SetEntry, SetEntry?) -> Unit,
+    onAddSet: (Long) -> Unit,
+    onAdjustTimer: (Int) -> Unit,
+    onSkipTimer: () -> Unit,
+    onHapticTick: () -> Unit
+) {
+    val logs = uiState.details?.exerciseLogs.orEmpty()
+    var currentIndex by remember { mutableIntStateOf(0) }
+    val safeIndex = currentIndex.coerceIn(0, (logs.size - 1).coerceAtLeast(0))
+    val currentLog = logs.getOrNull(safeIndex)
+
+    HardbasychBackdrop {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Compact rest timer if active
+            if (uiState.restTimer.isRunning) {
+                RestTimerBar(
+                    timerState = uiState.restTimer,
+                    onAdjust = onAdjustTimer,
+                    onSkip = onSkipTimer
+                )
+            }
+
+            if (currentLog == null) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Нет упражнений в тренировке",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                val activeSetIndex = currentLog.sets.indexOfFirst { !it.isCompleted }
+                    .let { if (it == -1) (currentLog.sets.size - 1).coerceAtLeast(0) else it }
+                val activeSet = currentLog.sets.getOrNull(activeSetIndex)
+                val ghostSets = uiState.ghostSetsByExerciseId[currentLog.exercise.id].orEmpty()
+                val ghostHint = ghostSets.getOrNull(activeSetIndex)
+
+                // Exercise switcher row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = {
+                            onHapticTick()
+                            if (safeIndex > 0) currentIndex = safeIndex - 1
+                        },
+                        enabled = safeIndex > 0,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronLeft,
+                            contentDescription = "Предыдущее"
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = currentLog.exercise.displayTitle(slangMode),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Упр. ${safeIndex + 1}/${logs.size} • Подх. ${activeSet?.setNumber ?: 1}/${currentLog.sets.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    IconButton(
+                        onClick = {
+                            onHapticTick()
+                            if (safeIndex < logs.lastIndex) currentIndex = safeIndex + 1
+                        },
+                        enabled = safeIndex < logs.lastIndex,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = "Следующее"
+                        )
+                    }
+                }
+
+                // Compact Set Input + Big Done Button
+                if (activeSet != null) {
+                    SetEntryRow(
+                        setEntry = activeSet,
+                        metricType = currentLog.exercise.metricType,
+                        ghostHint = ghostHint,
+                        prBadge = uiState.prBadgesBySetId[activeSet.id],
+                        canDelete = false,
+                        onUpdateSet = onUpdateSet,
+                        onCycleSetType = {},
+                        onToggleComplete = {
+                            onToggleComplete(currentLog.exercise.id, activeSet, ghostHint)
+                        },
+                        onDelete = {}
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { onAddSet(currentLog.id) },
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, GlassBorderLight),
+                            contentPadding = PaddingValues(vertical = 8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("+ Подход", style = MaterialTheme.typography.labelLarge)
+                        }
+
+                        Button(
+                            onClick = {
+                                onToggleComplete(currentLog.exercise.id, activeSet, ghostHint)
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = SuccessGreen,
+                                contentColor = Color(0xFF090D16)
+                            ),
+                            contentPadding = PaddingValues(vertical = 8.dp),
+                            modifier = Modifier.weight(1.4f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (activeSet.isCompleted) "Готово ✓" else "Выполнить",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
+                }
             }
         }
     }

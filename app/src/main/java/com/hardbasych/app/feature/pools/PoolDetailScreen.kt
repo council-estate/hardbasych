@@ -63,6 +63,7 @@ import com.hardbasych.app.ui.theme.AccentSky
 import com.hardbasych.app.ui.theme.GlassBorderLight
 import com.hardbasych.app.ui.theme.GlassBorderSubtle
 import com.hardbasych.app.ui.theme.HardbasychRadii
+import com.hardbasych.app.ui.theme.LocalSlangMode
 import com.hardbasych.app.ui.theme.SurfaceDark
 import com.hardbasych.app.ui.theme.SurfaceGlass
 import com.hardbasych.app.ui.theme.SurfaceGlassElevated
@@ -373,10 +374,11 @@ private fun TemplateVariantCard(
         }
 
         if (details.exercises.isNotEmpty()) {
+            val slangMode = LocalSlangMode.current
             Spacer(modifier = Modifier.height(10.dp))
             details.exercises.take(4).forEach { item ->
                 Text(
-                    text = "• ${item.exercise.name} (${item.defaultSetsCount} подх.)",
+                    text = "• ${item.exercise.displayTitle(slangMode)} (${item.defaultSetsCount} подх.)",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
                     maxLines = 1,

@@ -234,6 +234,13 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
         return sessionDao.getSetsForLog(prevLog.id).map { it.toDomain() }
     }
 
+    override suspend fun getExerciseHistoricalSets(
+        exerciseId: Long,
+        excludeSessionId: Long
+    ): List<SetEntry> = sessionDao
+        .getAllCompletedSetsForExerciseHistory(exerciseId, excludeSessionId)
+        .map { it.toDomain() }
+
     override suspend fun groupAsSuperset(sessionId: Long, exerciseLogIds: List<Long>) {
         if (exerciseLogIds.size !in 2..3) return
         database.withTransaction {

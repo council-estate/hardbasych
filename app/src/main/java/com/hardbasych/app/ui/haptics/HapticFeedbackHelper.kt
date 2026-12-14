@@ -57,4 +57,15 @@ class HapticFeedbackHelper @Inject constructor(
             .compose()
         v.vibrate(effect)
     }
+
+    fun newPr() {
+        val v = vibrator ?: return
+        if (!v.hasVibrator()) return
+        val effect = VibrationEffect.startComposition()
+            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.75f)
+            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.95f, 45)
+            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1.0f, 90)
+            .compose()
+        v.vibrate(effect)
+    }
 }

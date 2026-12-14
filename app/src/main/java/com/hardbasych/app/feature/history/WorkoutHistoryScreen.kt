@@ -42,6 +42,7 @@ import com.hardbasych.app.domain.model.SetEntry
 import com.hardbasych.app.ui.components.GlassCard
 import com.hardbasych.app.ui.components.GlassTagBadge
 import com.hardbasych.app.ui.components.HardbasychBackdrop
+import com.hardbasych.app.ui.theme.LocalSlangMode
 import com.hardbasych.app.ui.theme.SurfaceDark
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -235,6 +236,7 @@ private fun HistoryWorkoutCard(
         }
 
         if (details.exerciseLogs.isNotEmpty()) {
+            val slangMode = LocalSlangMode.current
             Spacer(modifier = Modifier.height(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 details.exerciseLogs.forEach { log ->
@@ -244,7 +246,7 @@ private fun HistoryWorkoutCard(
                     }
                     Column {
                         Text(
-                            text = log.exercise.name,
+                            text = log.exercise.displayTitle(slangMode),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,

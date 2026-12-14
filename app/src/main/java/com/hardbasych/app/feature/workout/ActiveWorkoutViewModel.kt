@@ -21,9 +21,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class ExerciseRecordBaseline(
+    val hasHistory: Boolean = false,
+    val maxWeight: Float = 0f,
+    val maxReps: Int = 0,
+    val max1Rm: Float = 0f
+)
+
 data class ActiveWorkoutUiState(
     val details: ActiveWorkoutDetails? = null,
     val ghostSetsByExerciseId: Map<Long, List<SetEntry>> = emptyMap(),
+    val prBadgesBySetId: Map<Long, String> = emptyMap(),
     val restTimer: RestTimerState = RestTimerState(),
     val elapsedSec: Long = 0L,
     val isLoading: Boolean = true
@@ -47,6 +55,8 @@ class ActiveWorkoutViewModel @Inject constructor(
     val sessionId: Long = savedStateHandle.get<Long>("sessionId") ?: 0L
 
     private val ghostCache = MutableStateFlow<Map<Long, List<SetEntry>>>(emptyMap())
+    private val recordBaselines = MutableStateFlow<Map<Long, ExerciseRecordBaseline>>(emptyMap())
+    private val prBadges = MutableStateFlow<Map<Long, String>>(emptyMap())
     private val elapsedSec = MutableStateFlow(0L)
 
     private var sessionStartedAt: Long? = null
@@ -62,9 +72,10 @@ class ActiveWorkoutViewModel @Inject constructor(
     val uiState: StateFlow<ActiveWorkoutUiState> = combine(
         sessionRepository.observeSessionDetails(sessionId),
         ghostCache,
+        prBadges,
         restTimerManager.state,
         elapsedSec
-    ) { details, ghosts, timer, elapsed ->
+    ) { details, ghosts, prs, timer, elapsed ->
         if (details != null) {
             if (sessionStartedAt == null) {
                 sessionStartedAt = details.session.startedAt
@@ -72,13 +83,14 @@ class ActiveWorkoutViewModel @Inject constructor(
             details.exerciseLogs.forEach { log ->
                 val exId = log.exercise.id
                 if (requestedGhostIds.add(exId)) {
-                    loadGhostSets(exId)
+                    loadGhostAndRecords(exId)
                 }
             }
         }
         ActiveWorkoutUiState(
             details = details,
             ghostSetsByExerciseId = ghosts,
+            prBadgesBySetId = prs,
             restTimer = timer,
             elapsedSec = elapsed,
             isLoading = false
@@ -101,15 +113,41 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
-    private fun loadGhostSets(exerciseId: Long) {
+    private fun loadGhostAndRecords(exerciseId: Long) {
         viewModelScope.launch {
             val prevSets = sessionRepository.getGhostSetsForExercise(
                 exerciseId = exerciseId,
                 excludeSessionId = sessionId
             )
             ghostCache.update { it + (exerciseId to prevSets) }
+
+            val historySets = sessionRepository.getExerciseHistoricalSets(
+                exerciseId = exerciseId,
+                excludeSessionId = sessionId
+            )
+            val baseline = if (historySets.isEmpty()) {
+                ExerciseRecordBaseline(hasHistory = false)
+            } else {
+                val bestW = historySets.mapNotNull { it.weight }.maxOrNull() ?: 0f
+                val bestR = historySets.mapNotNull { it.reps }.maxOrNull() ?: 0
+                val best1Rm = historySets.mapNotNull { set ->
+                    val w = set.weight ?: return@mapNotNull null
+                    val r = set.reps ?: return@mapNotNull null
+                    if (w <= 0f || r <= 0) null else compute1Rm(w, r)
+                }.maxOrNull() ?: 0f
+                ExerciseRecordBaseline(
+                    hasHistory = true,
+                    maxWeight = bestW,
+                    maxReps = bestR,
+                    max1Rm = best1Rm
+                )
+            }
+            recordBaselines.update { it + (exerciseId to baseline) }
         }
     }
+
+    private fun compute1Rm(weight: Float, reps: Int): Float =
+        if (reps <= 1) weight else weight * (1f + reps / 30f)
 
     fun addExercise(exerciseId: Long) {
         viewModelScope.launch {
@@ -156,7 +194,7 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
-    fun toggleSetCompleted(setEntry: SetEntry, ghostHint: SetEntry?) {
+    fun toggleSetCompleted(exerciseId: Long, setEntry: SetEntry, ghostHint: SetEntry?) {
         val nextCompleted = !setEntry.isCompleted
         val filled = if (nextCompleted && ghostHint != null) {
             setEntry.copy(
@@ -172,14 +210,37 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
 
         if (nextCompleted) {
-            haptics.confirm()
+            val prLabel = detectPersonalRecord(exerciseId, filled)
+            if (prLabel != null) {
+                prBadges.update { it + (filled.id to prLabel) }
+                haptics.newPr()
+            } else {
+                haptics.confirm()
+            }
             restTimerManager.start()
         } else {
+            prBadges.update { it - filled.id }
             haptics.tick()
         }
 
         viewModelScope.launch {
             sessionRepository.updateSetEntry(filled)
+        }
+    }
+
+    private fun detectPersonalRecord(exerciseId: Long, set: SetEntry): String? {
+        val baseline = recordBaselines.value[exerciseId] ?: return null
+        if (!baseline.hasHistory) return null
+
+        val w = set.weight ?: 0f
+        val r = set.reps ?: 0
+        val current1Rm = if (w > 0f && r > 0) compute1Rm(w, r) else 0f
+
+        return when {
+            w > 0f && baseline.maxWeight > 0f && w > baseline.maxWeight -> "NEW PR • Вес"
+            current1Rm > 0f && baseline.max1Rm > 0f && current1Rm > baseline.max1Rm + 0.25f -> "NEW PR • 1RM"
+            r > 0 && baseline.maxReps > 0 && r > baseline.maxReps && w >= baseline.maxWeight * 0.8f -> "NEW PR • Повторы"
+            else -> null
         }
     }
 

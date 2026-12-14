@@ -40,6 +40,7 @@ import com.hardbasych.app.ui.components.GlassTagBadge
 import com.hardbasych.app.ui.components.HardbasychBackdrop
 import com.hardbasych.app.ui.theme.AccentSky
 import com.hardbasych.app.ui.theme.AccentTertiary
+import com.hardbasych.app.ui.theme.LocalSlangMode
 import com.hardbasych.app.ui.theme.SuccessGreen
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -82,8 +83,9 @@ fun ExerciseAnalyticsScreen(
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
+                    val slangMode = LocalSlangMode.current
                     Text(
-                        text = data?.exercise?.name ?: "Прогресс упражнения",
+                        text = data?.exercise?.displayTitle(slangMode) ?: "Прогресс упражнения",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,

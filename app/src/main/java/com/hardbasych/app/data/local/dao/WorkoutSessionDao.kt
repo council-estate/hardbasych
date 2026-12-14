@@ -114,4 +114,23 @@ interface WorkoutSessionDao {
         exerciseId: Long,
         excludeSessionId: Long
     ): ExerciseLogEntity?
+
+    /**
+     * Все завершённые подходы по упражнению из прошлых тренировок (для детектора NEW PR).
+     */
+    @Query(
+        """
+        SELECT se.* FROM set_entries se
+        INNER JOIN exercise_logs el ON se.exerciseLogId = el.id
+        INNER JOIN workout_sessions ws ON el.sessionId = ws.id
+        WHERE el.exerciseId = :exerciseId
+          AND ws.finishedAt IS NOT NULL
+          AND ws.id != :excludeSessionId
+          AND se.isCompleted = 1
+        """
+    )
+    suspend fun getAllCompletedSetsForExerciseHistory(
+        exerciseId: Long,
+        excludeSessionId: Long
+    ): List<SetEntryEntity>
 }

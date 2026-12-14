@@ -4,9 +4,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+
+val LocalSlangMode = compositionLocalOf { false }
 
 private val DefaultDarkColorScheme = darkColorScheme(
     primary = AccentSky,
@@ -39,6 +43,7 @@ private fun Color.safeOnColor(): Color =
 @Composable
 fun HardbasychTheme(
     dynamicColor: Boolean = false,
+    slangMode: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -58,10 +63,12 @@ fun HardbasychTheme(
         DefaultDarkColorScheme
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = HardbasychTypography,
-        shapes = HardbasychShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalSlangMode provides slangMode) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = HardbasychTypography,
+            shapes = HardbasychShapes,
+            content = content
+        )
+    }
 }

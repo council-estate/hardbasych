@@ -15,4 +15,12 @@ data class Exercise(
     val customUnitName: String? = null,
     val illustrationRes: String? = null,
     val isCustom: Boolean = false
-)
+) {
+    fun displayTitle(slangMode: Boolean): String =
+        if (slangMode && slangName.isNotBlank()) slangName else name
+
+    fun subtitleName(slangMode: Boolean): String? {
+        if (slangName.isBlank() || slangName.equals(name, ignoreCase = true)) return null
+        return if (slangMode) name else "«$slangName»"
+    }
+}

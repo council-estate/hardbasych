@@ -47,6 +47,7 @@ import com.hardbasych.app.feature.detail.ExerciseDetailScreen
 import com.hardbasych.app.feature.history.WorkoutHistoryScreen
 import com.hardbasych.app.feature.pools.PoolDetailScreen
 import com.hardbasych.app.feature.pools.PoolsScreen
+import com.hardbasych.app.feature.settings.SettingsScreen
 import com.hardbasych.app.feature.template.TemplateEditorScreen
 import com.hardbasych.app.feature.workout.ActiveWorkoutScreen
 import com.hardbasych.app.ui.haptics.HapticFeedbackHelper
@@ -60,6 +61,7 @@ object Routes {
     const val TEMPLATE_EDITOR = "template_editor/{poolId}/{templateId}"
     const val ACTIVE_WORKOUT = "active_workout/{sessionId}"
     const val HISTORY = "history"
+    const val SETTINGS = "settings"
 
     const val ANALYTICS = "analytics"
     const val EXERCISE_ANALYTICS = "exercise_analytics/{exerciseId}"
@@ -109,10 +111,22 @@ fun HardbasychNavHost(
                     onOpenHistory = {
                         navController.navigate(Routes.HISTORY)
                     },
+                    onOpenSettings = {
+                        navController.navigate(Routes.SETTINGS)
+                    },
                     onHapticTick = haptics::tick,
                     onHapticClick = haptics::click,
                     onHapticConfirm = haptics::confirm,
                     bottomPadding = topLevelBottomPadding
+                )
+            }
+
+            composable(route = Routes.SETTINGS) {
+                SettingsScreen(
+                    onBackClick = { navController.popBackStack() },
+                    onHapticTick = haptics::tick,
+                    onHapticClick = haptics::click,
+                    onHapticConfirm = haptics::confirm
                 )
             }
 

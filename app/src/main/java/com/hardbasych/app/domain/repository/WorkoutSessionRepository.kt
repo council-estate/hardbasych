@@ -21,6 +21,7 @@ interface WorkoutSessionRepository {
     suspend fun deleteSetEntry(setEntryId: Long, exerciseLogId: Long)
 
     suspend fun getGhostSetsForExercise(exerciseId: Long, excludeSessionId: Long): List<SetEntry>
+    suspend fun getExerciseHistoricalSets(exerciseId: Long, excludeSessionId: Long): List<SetEntry>
 
     suspend fun groupAsSuperset(sessionId: Long, exerciseLogIds: List<Long>)
     suspend fun ungroupSuperset(sessionId: Long, exerciseLogId: Long)

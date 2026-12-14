@@ -47,6 +47,7 @@ import com.hardbasych.app.ui.components.GlassSearchBar
 import com.hardbasych.app.ui.components.GlassTagBadge
 import com.hardbasych.app.ui.components.HardbasychBackdrop
 import com.hardbasych.app.ui.theme.HardbasychRadii
+import com.hardbasych.app.ui.theme.LocalSlangMode
 
 @Composable
 fun ExerciseCatalogScreen(
@@ -242,6 +243,7 @@ private fun ExerciseCatalogCard(
     exercise: Exercise,
     onClick: () -> Unit
 ) {
+    val slangMode = LocalSlangMode.current
     GlassCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth()
@@ -256,7 +258,7 @@ private fun ExerciseCatalogCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = exercise.name,
+                        text = exercise.displayTitle(slangMode),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
@@ -265,10 +267,10 @@ private fun ExerciseCatalogCard(
                     )
                 }
 
-                if (exercise.slangName.isNotBlank() && !exercise.slangName.equals(exercise.name, ignoreCase = true)) {
+                exercise.subtitleName(slangMode)?.let { subtitle ->
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "«${exercise.slangName}»",
+                        text = subtitle,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,

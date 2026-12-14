@@ -63,6 +63,7 @@ import com.hardbasych.app.ui.components.GlassTagBadge
 import com.hardbasych.app.ui.components.HardbasychBackdrop
 import com.hardbasych.app.ui.theme.GlassBorderLight
 import com.hardbasych.app.ui.theme.HardbasychRadii
+import com.hardbasych.app.ui.theme.LocalSlangMode
 import com.hardbasych.app.ui.theme.SurfaceDark
 import com.hardbasych.app.ui.theme.SurfaceGlassElevated
 
@@ -352,6 +353,7 @@ private fun TemplateExerciseRowCard(
     onQuickSwapClick: () -> Unit,
     onRemoveClick: () -> Unit
 ) {
+    val slangMode = LocalSlangMode.current
     GlassCard(
         elevated = true,
         modifier = Modifier.fillMaxWidth()
@@ -362,17 +364,15 @@ private fun TemplateExerciseRowCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${index + 1}. ${item.exercise.name}",
+                    text = "${index + 1}. ${item.exercise.displayTitle(slangMode)}",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (item.exercise.slangName.isNotBlank() &&
-                    !item.exercise.slangName.equals(item.exercise.name, ignoreCase = true)
-                ) {
+                item.exercise.subtitleName(slangMode)?.let { sub ->
                     Text(
-                        text = "«${item.exercise.slangName}»",
+                        text = sub,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )

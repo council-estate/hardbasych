@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -83,6 +84,7 @@ fun PoolsScreen(
     onPoolClick: (Long) -> Unit,
     onOpenActiveWorkout: (Long) -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenSettings: () -> Unit,
     onHapticTick: () -> Unit,
     onHapticClick: () -> Unit,
     onHapticConfirm: () -> Unit,
@@ -144,7 +146,7 @@ fun PoolsScreen(
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         IconButton(
                             onClick = {
@@ -155,6 +157,19 @@ fun PoolsScreen(
                             Icon(
                                 imageVector = Icons.Rounded.History,
                                 contentDescription = "История тренировок",
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+
+                        IconButton(
+                            onClick = {
+                                onHapticClick()
+                                onOpenSettings()
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = "Настройки",
                                 tint = MaterialTheme.colorScheme.onBackground
                             )
                         }

@@ -35,6 +35,7 @@ import com.hardbasych.app.ui.components.GlassCard
 import com.hardbasych.app.ui.components.GlassFilterChip
 import com.hardbasych.app.ui.components.GlassTagBadge
 import com.hardbasych.app.ui.components.HardbasychBackdrop
+import com.hardbasych.app.ui.theme.LocalSlangMode
 
 @Composable
 fun AnalyticsScreen(
@@ -233,6 +234,7 @@ private fun LoggedExerciseAnalyticsCard(
     summary: LoggedExerciseSummary,
     onClick: () -> Unit
 ) {
+    val slangMode = LocalSlangMode.current
     GlassCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth()
@@ -243,7 +245,7 @@ private fun LoggedExerciseAnalyticsCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = summary.exercise.name,
+                    text = summary.exercise.displayTitle(slangMode),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,

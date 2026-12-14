@@ -44,6 +44,7 @@ import com.hardbasych.app.ui.components.GlassTagBadge
 import com.hardbasych.app.ui.components.HardbasychBackdrop
 import com.hardbasych.app.ui.components.MuscleHighlightDiagram
 import com.hardbasych.app.ui.theme.HardbasychRadii
+import com.hardbasych.app.ui.theme.LocalSlangMode
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -128,18 +129,17 @@ fun ExerciseDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     // Title & Badges Card
+                    val slangMode = LocalSlangMode.current
                     GlassCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = exercise.name,
+                            text = exercise.displayTitle(slangMode),
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        if (exercise.slangName.isNotBlank() &&
-                            !exercise.slangName.equals(exercise.name, ignoreCase = true)
-                        ) {
+                        exercise.subtitleName(slangMode)?.let { sub ->
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "По-пацански: «${exercise.slangName}»",
+                                text = if (slangMode) "Официально: $sub" else "По-пацански: $sub",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
