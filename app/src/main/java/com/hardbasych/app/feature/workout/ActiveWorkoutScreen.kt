@@ -360,8 +360,7 @@ fun ActiveWorkoutScreen(
                 TextButton(
                     onClick = {
                         showFinishDialog = false
-                        viewModel.updateSessionNotes(notes)
-                        viewModel.finishWorkout(onFinished = onWorkoutFinished)
+                        viewModel.finishWorkout(notes = notes, onFinished = onWorkoutFinished)
                     }
                 ) {
                     Text("Сохранить и выйти")

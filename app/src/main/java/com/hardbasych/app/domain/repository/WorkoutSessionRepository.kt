@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 
 interface WorkoutSessionRepository {
     fun observeActiveSession(): Flow<WorkoutSession?>
+    fun observeCompletedWorkouts(): Flow<List<ActiveWorkoutDetails>>
     fun observeSessionDetails(sessionId: Long): Flow<ActiveWorkoutDetails?>
 
     suspend fun startWorkoutFromTemplate(templateId: Long): Long
@@ -25,6 +26,6 @@ interface WorkoutSessionRepository {
     suspend fun ungroupSuperset(sessionId: Long, exerciseLogId: Long)
 
     suspend fun updateSessionMeta(sessionId: Long, name: String, notes: String)
-    suspend fun finishSession(sessionId: Long)
+    suspend fun finishSession(sessionId: Long, notes: String? = null)
     suspend fun discardSession(sessionId: Long)
 }

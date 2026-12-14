@@ -32,6 +32,41 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
     override fun observeActiveSession(): Flow<WorkoutSession?> =
         sessionDao.observeActiveSession().map { it?.toDomain() }
 
+    override fun observeCompletedWorkouts(): Flow<List<ActiveWorkoutDetails>> = combine(
+        sessionDao.observeCompletedSessions(),
+        sessionDao.observeAllLogs(),
+        sessionDao.observeAllSets(),
+        exerciseDao.observeAll()
+    ) { sessions, allLogs, allSets, allExercises ->
+        val exerciseMap = allExercises.associateBy { it.id }
+        val logsBySession = allLogs.groupBy { it.sessionId }
+        val setsByLog = allSets.groupBy { it.exerciseLogId }
+
+        sessions.map { session ->
+            val activeLogs = logsBySession[session.id].orEmpty()
+                .sortedBy { it.orderIndex }
+                .mapNotNull { log ->
+                    val exercise = exerciseMap[log.exerciseId]?.toDomain() ?: return@mapNotNull null
+                    val logSets = setsByLog[log.id].orEmpty()
+                        .sortedBy { it.setNumber }
+                        .map { it.toDomain() }
+                    ActiveExerciseLog(
+                        id = log.id,
+                        sessionId = log.sessionId,
+                        exercise = exercise,
+                        recordedAt = log.recordedAt,
+                        orderIndex = log.orderIndex,
+                        supersetGroupId = log.supersetGroupId,
+                        sets = logSets
+                    )
+                }
+            ActiveWorkoutDetails(
+                session = session.toDomain(),
+                exerciseLogs = activeLogs
+            )
+        }
+    }
+
     override fun observeSessionDetails(sessionId: Long): Flow<ActiveWorkoutDetails?> = combine(
         sessionDao.observeSessionById(sessionId),
         sessionDao.observeLogsForSession(sessionId),
@@ -249,11 +284,16 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
         )
     }
 
-    override suspend fun finishSession(sessionId: Long) {
+    override suspend fun finishSession(sessionId: Long, notes: String?) {
         database.withTransaction {
             val existing = sessionDao.getById(sessionId) ?: return@withTransaction
             val now = System.currentTimeMillis()
-            sessionDao.updateSession(existing.copy(finishedAt = now))
+            sessionDao.updateSession(
+                existing.copy(
+                    finishedAt = now,
+                    notes = notes?.trim() ?: existing.notes
+                )
+            )
             existing.templateId?.let { templateId ->
                 templateDao.updateLastPerformedAt(templateId, now)
             }

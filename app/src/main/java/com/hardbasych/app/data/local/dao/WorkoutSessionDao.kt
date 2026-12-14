@@ -17,6 +17,15 @@ interface WorkoutSessionDao {
     @Query("SELECT * FROM workout_sessions ORDER BY startedAt DESC")
     fun observeAll(): Flow<List<WorkoutSessionEntity>>
 
+    @Query("SELECT * FROM workout_sessions WHERE finishedAt IS NOT NULL ORDER BY finishedAt DESC")
+    fun observeCompletedSessions(): Flow<List<WorkoutSessionEntity>>
+
+    @Query("SELECT * FROM exercise_logs ORDER BY sessionId ASC, orderIndex ASC, id ASC")
+    fun observeAllLogs(): Flow<List<ExerciseLogEntity>>
+
+    @Query("SELECT * FROM set_entries ORDER BY exerciseLogId ASC, setNumber ASC, id ASC")
+    fun observeAllSets(): Flow<List<SetEntryEntity>>
+
     @Query("SELECT * FROM workout_sessions WHERE finishedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
     fun observeActiveSession(): Flow<WorkoutSessionEntity?>
 

@@ -22,6 +22,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".feature.workout.RestTimerReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

@@ -11,7 +11,6 @@ import com.hardbasych.app.domain.repository.ExerciseRepository
 import com.hardbasych.app.domain.repository.WorkoutSessionRepository
 import com.hardbasych.app.ui.haptics.HapticFeedbackHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,13 +20,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
-data class RestTimerState(
-    val isRunning: Boolean = false,
-    val remainingSec: Int = 0,
-    val totalSec: Int = 90,
-    val defaultRestSec: Int = 90
-)
 
 data class ActiveWorkoutUiState(
     val details: ActiveWorkoutDetails? = null,
@@ -48,16 +40,15 @@ class ActiveWorkoutViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val sessionRepository: WorkoutSessionRepository,
     exerciseRepository: ExerciseRepository,
+    private val restTimerManager: RestTimerManager,
     private val haptics: HapticFeedbackHelper
 ) : ViewModel() {
 
     val sessionId: Long = savedStateHandle.get<Long>("sessionId") ?: 0L
 
     private val ghostCache = MutableStateFlow<Map<Long, List<SetEntry>>>(emptyMap())
-    private val restTimerState = MutableStateFlow(RestTimerState())
     private val elapsedSec = MutableStateFlow(0L)
 
-    private var restTimerJob: Job? = null
     private var sessionStartedAt: Long? = null
     private val requestedGhostIds = mutableSetOf<Long>()
 
@@ -71,7 +62,7 @@ class ActiveWorkoutViewModel @Inject constructor(
     val uiState: StateFlow<ActiveWorkoutUiState> = combine(
         sessionRepository.observeSessionDetails(sessionId),
         ghostCache,
-        restTimerState,
+        restTimerManager.state,
         elapsedSec
     ) { details, ghosts, timer, elapsed ->
         if (details != null) {
@@ -165,11 +156,6 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Отмечает подход выполненным.
-     * Если поля пустые и есть Ghost Mode подсказка — подставляет прошлые значения в 1 тап.
-     * Автоматически запускает умный таймер отдыха.
-     */
     fun toggleSetCompleted(setEntry: SetEntry, ghostHint: SetEntry?) {
         val nextCompleted = !setEntry.isCompleted
         val filled = if (nextCompleted && ghostHint != null) {
@@ -187,7 +173,7 @@ class ActiveWorkoutViewModel @Inject constructor(
 
         if (nextCompleted) {
             haptics.confirm()
-            startRestTimer()
+            restTimerManager.start()
         } else {
             haptics.tick()
         }
@@ -197,48 +183,14 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
-    fun startRestTimer(seconds: Int = restTimerState.value.defaultRestSec) {
-        val targetSec = seconds.coerceIn(15, 600)
-        restTimerJob?.cancel()
-        restTimerState.update {
-            it.copy(
-                isRunning = true,
-                remainingSec = targetSec,
-                totalSec = targetSec
-            )
-        }
-        restTimerJob = viewModelScope.launch {
-            while (restTimerState.value.isRunning && restTimerState.value.remainingSec > 0) {
-                delay(1_000L)
-                val next = (restTimerState.value.remainingSec - 1).coerceAtLeast(0)
-                if (next == 0) {
-                    restTimerState.update { it.copy(isRunning = false, remainingSec = 0) }
-                    haptics.timerFinished()
-                } else {
-                    restTimerState.update { it.copy(remainingSec = next) }
-                }
-            }
-        }
-    }
-
     fun adjustRestTimer(deltaSec: Int) {
         haptics.tick()
-        restTimerState.update { state ->
-            val newRemaining = (state.remainingSec + deltaSec).coerceIn(5, 600)
-            val newTotal = maxOf(state.totalSec, newRemaining)
-            val newDefault = (state.defaultRestSec + deltaSec).coerceIn(15, 600)
-            state.copy(
-                remainingSec = newRemaining,
-                totalSec = newTotal,
-                defaultRestSec = newDefault
-            )
-        }
+        restTimerManager.adjust(deltaSec)
     }
 
     fun skipRestTimer() {
         haptics.tick()
-        restTimerJob?.cancel()
-        restTimerState.update { it.copy(isRunning = false, remainingSec = 0) }
+        restTimerManager.skip()
     }
 
     fun groupAsSuperset(exerciseLogIds: List<Long>) {
@@ -256,24 +208,17 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
-    fun updateSessionNotes(notes: String) {
-        val currentName = uiState.value.details?.session?.name ?: return
-        viewModelScope.launch {
-            sessionRepository.updateSessionMeta(sessionId, currentName, notes)
-        }
-    }
-
-    fun finishWorkout(onFinished: () -> Unit) {
-        restTimerJob?.cancel()
+    fun finishWorkout(notes: String, onFinished: () -> Unit) {
+        restTimerManager.skip()
         haptics.confirm()
         viewModelScope.launch {
-            sessionRepository.finishSession(sessionId)
+            sessionRepository.finishSession(sessionId, notes)
             onFinished()
         }
     }
 
     fun discardWorkout(onDiscarded: () -> Unit) {
-        restTimerJob?.cancel()
+        restTimerManager.skip()
         haptics.click()
         viewModelScope.launch {
             sessionRepository.discardSession(sessionId)

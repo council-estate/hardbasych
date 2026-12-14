@@ -40,6 +40,7 @@ import androidx.navigation.navArgument
 import com.hardbasych.app.feature.catalog.ExerciseCatalogScreen
 import com.hardbasych.app.feature.create.CreateExerciseScreen
 import com.hardbasych.app.feature.detail.ExerciseDetailScreen
+import com.hardbasych.app.feature.history.WorkoutHistoryScreen
 import com.hardbasych.app.feature.pools.PoolDetailScreen
 import com.hardbasych.app.feature.pools.PoolsScreen
 import com.hardbasych.app.feature.template.TemplateEditorScreen
@@ -54,6 +55,7 @@ object Routes {
     const val POOL_DETAIL = "pool/{poolId}"
     const val TEMPLATE_EDITOR = "template_editor/{poolId}/{templateId}"
     const val ACTIVE_WORKOUT = "active_workout/{sessionId}"
+    const val HISTORY = "history"
 
     const val CATALOG = "catalog"
     const val DETAIL = "exercise/{exerciseId}"
@@ -94,10 +96,21 @@ fun HardbasychNavHost(
                     onOpenActiveWorkout = { sessionId ->
                         navController.navigate(Routes.activeWorkout(sessionId))
                     },
+                    onOpenHistory = {
+                        navController.navigate(Routes.HISTORY)
+                    },
                     onHapticTick = haptics::tick,
                     onHapticClick = haptics::click,
                     onHapticConfirm = haptics::confirm,
                     bottomPadding = topLevelBottomPadding
+                )
+            }
+
+            composable(route = Routes.HISTORY) {
+                WorkoutHistoryScreen(
+                    onBackClick = { navController.popBackStack() },
+                    onHapticTick = haptics::tick,
+                    onHapticClick = haptics::click
                 )
             }
 

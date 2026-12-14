@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -81,6 +82,7 @@ fun parsePoolColor(hex: String): Color = runCatching {
 fun PoolsScreen(
     onPoolClick: (Long) -> Unit,
     onOpenActiveWorkout: (Long) -> Unit,
+    onOpenHistory: () -> Unit,
     onHapticTick: () -> Unit,
     onHapticClick: () -> Unit,
     onHapticConfirm: () -> Unit,
@@ -140,29 +142,47 @@ fun PoolsScreen(
                         )
                     }
 
-                    if (uiState.activeSession == null) {
-                        Button(
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        IconButton(
                             onClick = {
-                                onHapticConfirm()
-                                viewModel.startEmptyWorkout(onOpenActiveWorkout)
-                            },
-                            shape = RoundedCornerShape(HardbasychRadii.Button),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            ),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                onHapticClick()
+                                onOpenHistory()
+                            }
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                                imageVector = Icons.Rounded.History,
+                                contentDescription = "История тренировок",
+                                tint = MaterialTheme.colorScheme.onBackground
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Пустая",
-                                style = MaterialTheme.typography.labelLarge
-                            )
+                        }
+
+                        if (uiState.activeSession == null) {
+                            Button(
+                                onClick = {
+                                    onHapticConfirm()
+                                    viewModel.startEmptyWorkout(onOpenActiveWorkout)
+                                },
+                                shape = RoundedCornerShape(HardbasychRadii.Button),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Пустая",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
                         }
                     }
                 }
