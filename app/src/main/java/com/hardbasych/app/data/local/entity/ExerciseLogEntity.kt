@@ -33,5 +33,6 @@ data class ExerciseLogEntity(
     val sessionId: Long,
     val exerciseId: Long,
     val recordedAt: Long,
-    val orderIndex: Int = 0
+    val orderIndex: Int = 0,
+    val supersetGroupId: Int? = null
 )

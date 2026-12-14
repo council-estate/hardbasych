@@ -26,7 +26,9 @@ object DatabaseModule {
         context,
         HardbasychDatabase::class.java,
         HardbasychDatabase.DATABASE_NAME
-    ).build()
+    )
+        .addMigrations(HardbasychDatabase.MIGRATION_1_2)
+        .build()
 
     @Provides
     fun provideExerciseDao(db: HardbasychDatabase): ExerciseDao = db.exerciseDao()

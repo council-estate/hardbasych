@@ -56,24 +56,23 @@ jobs:
           echo "is_tag=${IS_TAG}" >> "${GITHUB_OUTPUT}"
           echo "Resolved versionName=${VERSION_NAME}, versionCode=${VERSION_CODE}, isTag=${IS_TAG}"
 
-      - name: Build Debug and Release APKs
+      - name: Build APK
         run: |
-          gradle assembleDebug assembleRelease \
+          gradle assembleRelease \
             -PversionName="${{ steps.version.outputs.version_name }}" \
             -PversionCode="${{ steps.version.outputs.version_code }}" \
             --no-daemon
 
-      - name: Prepare APK files
+      - name: Prepare APK file
         shell: bash
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/hardbasych-${{ steps.version.outputs.version_name }}-debug.apk"
-          cp app/build/outputs/apk/release/app-release.apk "dist/hardbasych-${{ steps.version.outputs.version_name }}-release.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/hardbasych-${{ steps.version.outputs.version_name }}.apk"
 
-      - name: Upload APKs to Artifacts
+      - name: Upload APK to Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: hardbasych-${{ steps.version.outputs.version_name }}-apks
+          name: hardbasych-${{ steps.version.outputs.version_name }}
           path: dist/*.apk
           retention-days: 30
 
@@ -83,6 +82,4 @@ jobs:
         with:
           name: "Hardbasych ${{ steps.version.outputs.version_name }}"
           generate_release_notes: true
-          files: |
-            dist/hardbasych-${{ steps.version.outputs.version_name }}-release.apk
-            dist/hardbasych-${{ steps.version.outputs.version_name }}-debug.apk
+          files: dist/hardbasych-${{ steps.version.outputs.version_name }}.apk

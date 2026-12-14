@@ -3,6 +3,8 @@ package com.hardbasych.app.data.local
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.hardbasych.app.data.local.converter.RoomConverters
 import com.hardbasych.app.data.local.dao.ExerciseDao
 import com.hardbasych.app.data.local.dao.WorkoutPoolDao
@@ -26,8 +28,8 @@ import com.hardbasych.app.data.local.entity.WorkoutTemplateEntity
         ExerciseLogEntity::class,
         SetEntryEntity::class
     ],
-    version = 1,
-    exportSchema = true
+    version = 2,
+    exportSchema = false
 )
 @TypeConverters(RoomConverters::class)
 abstract class HardbasychDatabase : RoomDatabase() {
@@ -38,5 +40,11 @@ abstract class HardbasychDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "hardbasych.db"
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE exercise_logs ADD COLUMN supersetGroupId INTEGER DEFAULT NULL")
+            }
+        }
     }
 }

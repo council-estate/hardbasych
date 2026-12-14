@@ -37,6 +37,9 @@ interface WorkoutTemplateDao {
     @Query("DELETE FROM workout_templates WHERE id = :id")
     suspend fun deleteTemplateById(id: Long)
 
+    @Query("UPDATE workout_templates SET lastPerformedAt = :timestamp WHERE id = :templateId")
+    suspend fun updateLastPerformedAt(templateId: Long, timestamp: Long)
+
     @Query("SELECT * FROM template_exercises ORDER BY templateId ASC, orderIndex ASC")
     fun observeAllTemplateExercises(): Flow<List<TemplateExerciseEntity>>
 

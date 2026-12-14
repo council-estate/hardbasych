@@ -2,8 +2,10 @@ package com.hardbasych.app.di
 
 import com.hardbasych.app.data.repository.ExerciseRepositoryImpl
 import com.hardbasych.app.data.repository.WorkoutPoolRepositoryImpl
+import com.hardbasych.app.data.repository.WorkoutSessionRepositoryImpl
 import com.hardbasych.app.domain.repository.ExerciseRepository
 import com.hardbasych.app.domain.repository.WorkoutPoolRepository
+import com.hardbasych.app.domain.repository.WorkoutSessionRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -25,4 +27,10 @@ abstract class RepositoryModule {
     abstract fun bindWorkoutPoolRepository(
         impl: WorkoutPoolRepositoryImpl
     ): WorkoutPoolRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindWorkoutSessionRepository(
+        impl: WorkoutSessionRepositoryImpl
+    ): WorkoutSessionRepository
 }

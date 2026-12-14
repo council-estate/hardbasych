@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.hardbasych.app.domain.model.WorkoutPool
 import com.hardbasych.app.domain.model.WorkoutTemplateDetails
 import com.hardbasych.app.domain.repository.WorkoutPoolRepository
+import com.hardbasych.app.domain.repository.WorkoutSessionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +25,8 @@ data class PoolDetailUiState(
 @HiltViewModel
 class PoolDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val poolRepository: WorkoutPoolRepository
+    private val poolRepository: WorkoutPoolRepository,
+    private val sessionRepository: WorkoutSessionRepository
 ) : ViewModel() {
 
     val poolId: Long = savedStateHandle.get<Long>("poolId") ?: 0L
@@ -51,6 +53,13 @@ class PoolDetailViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = PoolDetailUiState()
     )
+
+    fun startWorkoutFromTemplate(templateId: Long, onStarted: (Long) -> Unit) {
+        viewModelScope.launch {
+            val sessionId = sessionRepository.startWorkoutFromTemplate(templateId)
+            onStarted(sessionId)
+        }
+    }
 
     fun cloneTemplate(sourceTemplateId: Long, onCloned: (Long) -> Unit) {
         viewModelScope.launch {

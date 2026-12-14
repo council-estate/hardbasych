@@ -29,8 +29,11 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,6 +76,7 @@ fun PoolDetailScreen(
     onBackClick: () -> Unit,
     onCreateTemplateClick: (Long) -> Unit,
     onEditTemplateClick: (poolId: Long, templateId: Long) -> Unit,
+    onStartWorkout: (sessionId: Long) -> Unit,
     onHapticTick: () -> Unit,
     onHapticClick: () -> Unit,
     onHapticConfirm: () -> Unit,
@@ -203,6 +207,10 @@ fun PoolDetailScreen(
                                 details = details,
                                 isLongestAgo = isLongestAgo,
                                 accentColor = poolAccent,
+                                onStartClick = {
+                                    onHapticConfirm()
+                                    viewModel.startWorkoutFromTemplate(details.template.id, onStartWorkout)
+                                },
                                 onEditClick = {
                                     onHapticClick()
                                     onEditTemplateClick(viewModel.poolId, details.template.id)
@@ -256,6 +264,7 @@ private fun TemplateVariantCard(
     details: WorkoutTemplateDetails,
     isLongestAgo: Boolean,
     accentColor: Color,
+    onStartClick: () -> Unit,
     onEditClick: () -> Unit,
     onCloneClick: () -> Unit,
     onDeleteClick: () -> Unit
@@ -384,6 +393,31 @@ private fun TemplateVariantCard(
         }
 
         Spacer(modifier = Modifier.height(14.dp))
+
+        // Primary Start Workout button
+        Button(
+            onClick = onStartClick,
+            shape = RoundedCornerShape(HardbasychRadii.Button),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = accentColor,
+                contentColor = Color(0xFF090D16)
+            ),
+            contentPadding = PaddingValues(vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "Начать тренировку",
+                style = MaterialTheme.typography.titleSmall
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         // Action row: Edit & 1-Tap Clone
         Row(

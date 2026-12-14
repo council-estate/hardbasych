@@ -43,6 +43,7 @@ import com.hardbasych.app.feature.detail.ExerciseDetailScreen
 import com.hardbasych.app.feature.pools.PoolDetailScreen
 import com.hardbasych.app.feature.pools.PoolsScreen
 import com.hardbasych.app.feature.template.TemplateEditorScreen
+import com.hardbasych.app.feature.workout.ActiveWorkoutScreen
 import com.hardbasych.app.ui.haptics.HapticFeedbackHelper
 import com.hardbasych.app.ui.theme.GlassBorderLight
 import com.hardbasych.app.ui.theme.GlassBorderSubtle
@@ -52,6 +53,7 @@ object Routes {
     const val POOLS = "pools"
     const val POOL_DETAIL = "pool/{poolId}"
     const val TEMPLATE_EDITOR = "template_editor/{poolId}/{templateId}"
+    const val ACTIVE_WORKOUT = "active_workout/{sessionId}"
 
     const val CATALOG = "catalog"
     const val DETAIL = "exercise/{exerciseId}"
@@ -60,6 +62,7 @@ object Routes {
     fun poolDetail(poolId: Long): String = "pool/$poolId"
     fun templateEditor(poolId: Long, templateId: Long = 0L): String =
         "template_editor/$poolId/$templateId"
+    fun activeWorkout(sessionId: Long): String = "active_workout/$sessionId"
     fun detail(exerciseId: Long): String = "exercise/$exerciseId"
 }
 
@@ -88,6 +91,9 @@ fun HardbasychNavHost(
                     onPoolClick = { poolId ->
                         navController.navigate(Routes.poolDetail(poolId))
                     },
+                    onOpenActiveWorkout = { sessionId ->
+                        navController.navigate(Routes.activeWorkout(sessionId))
+                    },
                     onHapticTick = haptics::tick,
                     onHapticClick = haptics::click,
                     onHapticConfirm = haptics::confirm,
@@ -109,9 +115,28 @@ fun HardbasychNavHost(
                     onEditTemplateClick = { poolId, templateId ->
                         navController.navigate(Routes.templateEditor(poolId, templateId))
                     },
+                    onStartWorkout = { sessionId ->
+                        navController.navigate(Routes.activeWorkout(sessionId))
+                    },
                     onHapticTick = haptics::tick,
                     onHapticClick = haptics::click,
                     onHapticConfirm = haptics::confirm
+                )
+            }
+
+            composable(
+                route = Routes.ACTIVE_WORKOUT,
+                arguments = listOf(
+                    navArgument("sessionId") { type = NavType.LongType }
+                )
+            ) {
+                ActiveWorkoutScreen(
+                    onBackClick = { navController.popBackStack() },
+                    onWorkoutFinished = {
+                        navController.popBackStack(Routes.POOLS, inclusive = false)
+                    },
+                    onHapticTick = haptics::tick,
+                    onHapticClick = haptics::click
                 )
             }
 
