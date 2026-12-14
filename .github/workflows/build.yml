@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -96,10 +98,46 @@ jobs:
           path: dist/*.apk
           retention-days: 30
 
+      - name: Generate Release Changelog from commits
+        if: steps.version.outputs.is_tag == 'true'
+        shell: bash
+        run: |
+          CURRENT_TAG="${GITHUB_REF_NAME}"
+          PREV_TAG=$(git describe --tags --abbrev=0 "${CURRENT_TAG}^" 2>/dev/null || true)
+
+          if [ -n "${PREV_TAG}" ]; then
+            RANGE="${PREV_TAG}..${CURRENT_TAG}"
+          else
+            RANGE="${CURRENT_TAG}"
+          fi
+
+          {
+            echo "### Что нового в ${CURRENT_TAG}"
+            echo ""
+            git log "${RANGE}" --no-merges --format="__COMMIT__%s%n%b" | awk '
+              /^__COMMIT__/ {
+                subject = substr($0, 11)
+                if (length(subject) > 0) {
+                  print "- **" subject "**"
+                }
+                next
+              }
+              NF > 0 {
+                print "  " $0
+              }
+            '
+          } > release_notes.md
+
+          if [ ! -s release_notes.md ]; then
+            echo "Релиз Hardbasych ${{ steps.version.outputs.version_name }}" > release_notes.md
+          fi
+          cat release_notes.md
+
       - name: Create GitHub Release on version tag
         if: steps.version.outputs.is_tag == 'true'
         uses: softprops/action-gh-release@v2
         with:
           name: "Hardbasych ${{ steps.version.outputs.version_name }}"
-          generate_release_notes: true
+          body_path: release_notes.md
+          generate_release_notes: false
           files: dist/hardbasych-${{ steps.version.outputs.version_name }}.apk
