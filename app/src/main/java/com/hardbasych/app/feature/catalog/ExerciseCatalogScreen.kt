@@ -54,6 +54,7 @@ fun ExerciseCatalogScreen(
     onCreateExerciseClick: () -> Unit,
     onHapticTick: () -> Unit,
     onHapticClick: () -> Unit,
+    bottomPadding: PaddingValues = PaddingValues(0.dp),
     viewModel: ExerciseCatalogViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -70,7 +71,7 @@ fun ExerciseCatalogScreen(
                     shape = RoundedCornerShape(HardbasychRadii.Fab),
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.navigationBarsPadding()
+                    modifier = Modifier.padding(bottom = bottomPadding.calculateBottomPadding())
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
@@ -212,7 +213,7 @@ fun ExerciseCatalogScreen(
                             start = 20.dp,
                             end = 20.dp,
                             top = 4.dp,
-                            bottom = 96.dp
+                            bottom = bottomPadding.calculateBottomPadding() + 96.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize()

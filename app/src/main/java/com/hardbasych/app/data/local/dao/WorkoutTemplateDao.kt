@@ -13,8 +13,14 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface WorkoutTemplateDao {
 
+    @Query("SELECT * FROM workout_templates ORDER BY id ASC")
+    fun observeAllTemplates(): Flow<List<WorkoutTemplateEntity>>
+
     @Query("SELECT * FROM workout_templates WHERE poolId = :poolId ORDER BY lastPerformedAt ASC, id ASC")
     fun observeByPool(poolId: Long): Flow<List<WorkoutTemplateEntity>>
+
+    @Query("SELECT * FROM workout_templates WHERE id = :id")
+    fun observeById(id: Long): Flow<WorkoutTemplateEntity?>
 
     @Query("SELECT * FROM workout_templates WHERE id = :id")
     suspend fun getById(id: Long): WorkoutTemplateEntity?
@@ -27,6 +33,12 @@ interface WorkoutTemplateDao {
 
     @Delete
     suspend fun deleteTemplate(template: WorkoutTemplateEntity)
+
+    @Query("DELETE FROM workout_templates WHERE id = :id")
+    suspend fun deleteTemplateById(id: Long)
+
+    @Query("SELECT * FROM template_exercises ORDER BY templateId ASC, orderIndex ASC")
+    fun observeAllTemplateExercises(): Flow<List<TemplateExerciseEntity>>
 
     @Query("SELECT * FROM template_exercises WHERE templateId = :templateId ORDER BY orderIndex ASC")
     fun observeTemplateExercises(templateId: Long): Flow<List<TemplateExerciseEntity>>

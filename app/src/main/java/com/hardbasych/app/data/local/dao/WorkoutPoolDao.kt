@@ -16,7 +16,16 @@ interface WorkoutPoolDao {
     fun observeAll(): Flow<List<WorkoutPoolEntity>>
 
     @Query("SELECT * FROM workout_pools WHERE id = :id")
+    fun observeById(id: Long): Flow<WorkoutPoolEntity?>
+
+    @Query("SELECT * FROM workout_pools WHERE id = :id")
     suspend fun getById(id: Long): WorkoutPoolEntity?
+
+    @Query("SELECT COUNT(*) FROM workout_pools")
+    suspend fun count(): Int
+
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM workout_pools")
+    suspend fun maxSortOrder(): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(pool: WorkoutPoolEntity): Long
@@ -26,4 +35,7 @@ interface WorkoutPoolDao {
 
     @Delete
     suspend fun delete(pool: WorkoutPoolEntity)
+
+    @Query("DELETE FROM workout_pools WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

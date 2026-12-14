@@ -1,7 +1,9 @@
 package com.hardbasych.app.di
 
 import com.hardbasych.app.data.repository.ExerciseRepositoryImpl
+import com.hardbasych.app.data.repository.WorkoutPoolRepositoryImpl
 import com.hardbasych.app.domain.repository.ExerciseRepository
+import com.hardbasych.app.domain.repository.WorkoutPoolRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -17,4 +19,10 @@ abstract class RepositoryModule {
     abstract fun bindExerciseRepository(
         impl: ExerciseRepositoryImpl
     ): ExerciseRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindWorkoutPoolRepository(
+        impl: WorkoutPoolRepositoryImpl
+    ): WorkoutPoolRepository
 }
