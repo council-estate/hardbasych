@@ -34,7 +34,9 @@ class MainActivity : ComponentActivity() {
             val prefs by preferencesManager.preferences.collectAsStateWithLifecycle()
             HardbasychTheme(
                 dynamicColor = prefs.dynamicColorEnabled,
-                slangMode = prefs.slangModeEnabled
+                slangMode = prefs.slangModeEnabled,
+                accentColorHex = prefs.accentColorHex,
+                baseTheme = prefs.baseTheme
             ) {
                 HardbasychNavHost(haptics = haptics)
             }

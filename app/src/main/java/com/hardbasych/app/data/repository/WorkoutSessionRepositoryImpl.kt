@@ -302,18 +302,23 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun finishSession(sessionId: Long, notes: String?) {
+    override suspend fun finishSession(sessionId: Long, notes: String?, durationMinutes: Int?) {
         database.withTransaction {
             val existing = sessionDao.getById(sessionId) ?: return@withTransaction
             val now = System.currentTimeMillis()
+            val computedFinishedAt = if (durationMinutes != null && durationMinutes > 0) {
+                existing.startedAt + durationMinutes.coerceIn(1, 600) * 60_000L
+            } else {
+                maxOf(now, existing.startedAt + 60_000L)
+            }
             sessionDao.updateSession(
                 existing.copy(
-                    finishedAt = now,
+                    finishedAt = computedFinishedAt,
                     notes = notes?.trim() ?: existing.notes
                 )
             )
             existing.templateId?.let { templateId ->
-                templateDao.updateLastPerformedAt(templateId, now)
+                templateDao.updateLastPerformedAt(templateId, computedFinishedAt)
             }
         }
     }

@@ -39,17 +39,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.hardbasych.app.ui.theme.BgBottom
-import com.hardbasych.app.ui.theme.BgTop
 import com.hardbasych.app.ui.theme.GlassBorderLight
 import com.hardbasych.app.ui.theme.GlassBorderSubtle
 import com.hardbasych.app.ui.theme.HardbasychRadii
-import com.hardbasych.app.ui.theme.SurfaceGlass
-import com.hardbasych.app.ui.theme.SurfaceGlassElevated
-
-private val StaticDarkBackdropBrush = Brush.verticalGradient(
-    colors = listOf(BgTop, BgBottom)
-)
+import com.hardbasych.app.ui.theme.LocalBackdropPalette
 
 private val GlassStrokeBrush = Brush.linearGradient(
     colors = listOf(GlassBorderLight, GlassBorderSubtle)
@@ -63,10 +56,14 @@ fun HardbasychBackdrop(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val palette = LocalBackdropPalette.current
+    val brush = remember(palette.top, palette.bottom) {
+        Brush.verticalGradient(colors = listOf(palette.top, palette.bottom))
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(StaticDarkBackdropBrush),
+            .background(brush),
         content = content
     )
 }
@@ -85,7 +82,8 @@ fun GlassCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
-    val bgColor = if (elevated) SurfaceGlassElevated else SurfaceGlass
+    val palette = LocalBackdropPalette.current
+    val bgColor = if (elevated) palette.glassSurfaceElevated else palette.glassSurface
 
     val baseModifier = modifier
         .clip(shape)
@@ -112,8 +110,9 @@ fun GlassFilterChip(
     val shape = remember { RoundedCornerShape(HardbasychRadii.Chip) }
     val primary = MaterialTheme.colorScheme.primary
     val onPrimary = MaterialTheme.colorScheme.onPrimary
+    val palette = LocalBackdropPalette.current
 
-    val containerColor = if (selected) primary else SurfaceGlass
+    val containerColor = if (selected) primary else palette.glassSurface
     val contentColor = if (selected) onPrimary else MaterialTheme.colorScheme.onSurface
     val border = if (selected) {
         BorderStroke(1.dp, primary)
@@ -153,12 +152,13 @@ fun GlassSearchBar(
     val textColor = MaterialTheme.colorScheme.onSurface
     val hintColor = MaterialTheme.colorScheme.onSurfaceVariant
     val primary = MaterialTheme.colorScheme.primary
+    val palette = LocalBackdropPalette.current
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(SurfaceGlassElevated)
+            .background(palette.glassSurfaceElevated)
             .border(width = 1.dp, brush = GlassStrokeBrush, shape = shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically

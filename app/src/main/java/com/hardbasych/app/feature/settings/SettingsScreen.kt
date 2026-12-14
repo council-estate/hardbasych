@@ -7,10 +7,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,10 +26,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.TableChart
@@ -47,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -55,18 +62,22 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hardbasych.app.BuildConfig
 import com.hardbasych.app.R
+import com.hardbasych.app.data.preferences.AppAccentPresets
+import com.hardbasych.app.data.preferences.AppBaseTheme
 import com.hardbasych.app.feature.workout.PlateCalculatorSheetContent
 import com.hardbasych.app.ui.components.GlassCard
+import com.hardbasych.app.ui.components.GlassFilterChip
 import com.hardbasych.app.ui.components.HardbasychBackdrop
 import com.hardbasych.app.ui.theme.GlassBorderLight
 import com.hardbasych.app.ui.theme.HardbasychRadii
 import com.hardbasych.app.ui.theme.SuccessGreen
 import com.hardbasych.app.ui.theme.SurfaceDark
+import com.hardbasych.app.ui.theme.parseHexColor
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     onBackClick: () -> Unit,
@@ -218,6 +229,76 @@ fun SettingsScreen(
                                 viewModel.setDynamicColor(it)
                             }
                         )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Manual Accent Color Picker
+                    Text(
+                        text = "Цветовой акцент",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        AppAccentPresets.forEach { hex ->
+                            val swatch = parseHexColor(hex)
+                            val isSelected = !uiState.preferences.dynamicColorEnabled &&
+                                uiState.preferences.accentColorHex.equals(hex, ignoreCase = true)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(swatch)
+                                    .border(
+                                        width = if (isSelected) 2.5.dp else 1.dp,
+                                        color = if (isSelected) Color.White else GlassBorderLight,
+                                        shape = CircleShape
+                                    )
+                                    .clickable {
+                                        onHapticTick()
+                                        viewModel.setAccentColor(hex)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = Color(0xFF090D16),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Manual Base Background Theme Picker
+                    Text(
+                        text = "Базовый цвет (фон)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AppBaseTheme.entries.forEach { theme ->
+                            GlassFilterChip(
+                                label = theme.labelRu,
+                                selected = uiState.preferences.baseTheme == theme,
+                                onClick = {
+                                    onHapticTick()
+                                    viewModel.setBaseTheme(theme)
+                                }
+                            )
+                        }
                     }
                 }
 

@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hardbasych.app.data.backup.DatabaseBackupManager
+import com.hardbasych.app.data.preferences.AppBaseTheme
 import com.hardbasych.app.data.preferences.UserPreferences
 import com.hardbasych.app.data.preferences.UserPreferencesManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -59,6 +60,14 @@ class SettingsViewModel @Inject constructor(
 
     fun setDynamicColor(enabled: Boolean) {
         preferencesManager.setDynamicColor(enabled)
+    }
+
+    fun setAccentColor(hex: String) {
+        preferencesManager.setAccentColor(hex)
+    }
+
+    fun setBaseTheme(theme: AppBaseTheme) {
+        preferencesManager.setBaseTheme(theme)
     }
 
     fun clearStatus() {

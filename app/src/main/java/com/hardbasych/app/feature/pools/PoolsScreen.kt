@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -189,32 +190,38 @@ fun PoolsScreen(
                                 tint = MaterialTheme.colorScheme.onBackground
                             )
                         }
+                    }
+                }
 
-                        if (uiState.activeSession == null) {
-                            Button(
-                                onClick = {
-                                    onHapticConfirm()
-                                    viewModel.startEmptyWorkout(onOpenActiveWorkout)
-                                },
-                                shape = RoundedCornerShape(HardbasychRadii.Button),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                ),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PlayArrow,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "Пустая",
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
-                        }
+                // Free / Empty Workout Quick Start Button (full-width, never squished)
+                if (uiState.activeSession == null) {
+                    Button(
+                        onClick = {
+                            onHapticConfirm()
+                            viewModel.startEmptyWorkout(onOpenActiveWorkout)
+                        },
+                        shape = RoundedCornerShape(HardbasychRadii.Button),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .padding(bottom = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Свободная тренировка",
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1
+                        )
                     }
                 }
 
@@ -290,7 +297,8 @@ fun PoolsScreen(
                             Text(
                                 text = "Создай свой первый пул кнопкой +, например «День спины» или «Ноги»",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }

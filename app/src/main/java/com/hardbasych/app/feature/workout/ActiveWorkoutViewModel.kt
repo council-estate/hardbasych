@@ -298,11 +298,11 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
-    fun finishWorkout(notes: String, onFinished: () -> Unit) {
+    fun finishWorkout(notes: String, durationMinutes: Int?, onFinished: () -> Unit) {
         restTimerManager.skip()
         haptics.confirm()
         viewModelScope.launch {
-            sessionRepository.finishSession(sessionId, notes)
+            sessionRepository.finishSession(sessionId, notes, durationMinutes)
             onFinished()
         }
     }

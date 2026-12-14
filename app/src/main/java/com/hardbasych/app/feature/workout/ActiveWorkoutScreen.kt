@@ -131,6 +131,7 @@ fun ActiveWorkoutScreen(
     var showFinishDialog by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var finishDurationText by remember { mutableStateOf("") }
     var plateCalcTargetSet by remember { mutableStateOf<SetEntry?>(null) }
 
     if (isCoverScreen) {
@@ -193,6 +194,8 @@ fun ActiveWorkoutScreen(
                 Button(
                     onClick = {
                         onHapticClick()
+                        val defaultMins = (uiState.elapsedSec / 60L).toInt().coerceIn(1, 300)
+                        finishDurationText = defaultMins.toString()
                         showFinishDialog = true
                     },
                     shape = RoundedCornerShape(HardbasychRadii.Button),
@@ -398,16 +401,45 @@ fun ActiveWorkoutScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Дата: $formattedDate\nДлительность: ${formatDuration(uiState.elapsedSec)}\nВыполнено подходов: ${uiState.completedSetsCount} из ${uiState.totalSetsCount}",
+                        text = "Дата: $formattedDate\nВыполнено подходов: ${uiState.completedSetsCount} из ${uiState.totalSetsCount}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    TextButton(
+                    OutlinedButton(
                         onClick = { showDatePicker = true },
-                        contentPadding = PaddingValues(0.dp)
+                        shape = RoundedCornerShape(HardbasychRadii.Chip),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Изменить дату тренировки (задним числом)")
+                        Text(
+                            text = "Изменить дату (задним числом)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
+                    OutlinedTextField(
+                        value = finishDurationText,
+                        onValueChange = { raw ->
+                            if (raw.isEmpty() || raw.matches(Regex("^\\d{0,3}$"))) {
+                                finishDurationText = raw
+                            }
+                        },
+                        label = { Text("Длительность (мин)") },
+                        placeholder = { Text("60") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(HardbasychRadii.Input),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = SurfaceGlassElevated,
+                            unfocusedContainerColor = SurfaceGlassElevated,
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = GlassBorderLight
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     OutlinedTextField(
                         value = notes,
                         onValueChange = { notes = it },
@@ -430,7 +462,12 @@ fun ActiveWorkoutScreen(
                 TextButton(
                     onClick = {
                         showFinishDialog = false
-                        viewModel.finishWorkout(notes = notes, onFinished = onWorkoutFinished)
+                        val mins = finishDurationText.toIntOrNull()?.coerceIn(1, 600)
+                        viewModel.finishWorkout(
+                            notes = notes,
+                            durationMinutes = mins,
+                            onFinished = onWorkoutFinished
+                        )
                     }
                 ) {
                     Text("Сохранить и выйти")
@@ -456,6 +493,11 @@ fun ActiveWorkoutScreen(
                     onClick = {
                         datePickerState.selectedDateMillis?.let { picked ->
                             viewModel.updateSessionDate(picked)
+                            // Если выбрана прошлая дата и длительность была 0..2 мин или > 300 мин — ставим разумные 60 мин
+                            val curMins = finishDurationText.toIntOrNull()
+                            if (curMins == null || curMins > 300) {
+                                finishDurationText = "60"
+                            }
                         }
                         showDatePicker = false
                     }
@@ -542,7 +584,7 @@ private fun RestTimerBar(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TimerChipButton(label = "-15с", onClick = { onAdjust(-15) })
                 TimerChipButton(label = "+15с", onClick = { onAdjust(15) })
-                TimerChipButton(label = "Пропустить", accent = true, onClick = onSkip)
+                TimerChipButton(label = "Скип", accent = true, onClick = onSkip)
             }
         }
 
@@ -579,7 +621,9 @@ private fun TimerChipButton(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = color
+            color = color,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -1406,6 +1450,7 @@ private fun SupersetSelectionDialog(
     onDismiss: () -> Unit,
     onConfirm: (List<Long>) -> Unit
 ) {
+    val slangMode = LocalSlangMode.current
     var selectedIds by remember { mutableStateOf(setOf<Long>()) }
 
     AlertDialog(
@@ -1447,7 +1492,7 @@ private fun SupersetSelectionDialog(
                             }
                         )
                         Text(
-                            text = log.exercise.name,
+                            text = log.exercise.displayTitle(slangMode),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 2,
@@ -1479,6 +1524,7 @@ private fun WorkoutExercisePickerSheet(
     onSelect: (Exercise) -> Unit,
     onHapticTick: () -> Unit
 ) {
+    val slangMode = LocalSlangMode.current
     var query by remember { mutableStateOf("") }
     var selectedMuscle by remember { mutableStateOf<MuscleGroup?>(null) }
 
@@ -1558,15 +1604,13 @@ private fun WorkoutExercisePickerSheet(
                     contentPadding = PaddingValues(14.dp)
                 ) {
                     Text(
-                        text = exercise.name,
+                        text = exercise.displayTitle(slangMode),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    if (exercise.slangName.isNotBlank() &&
-                        !exercise.slangName.equals(exercise.name, ignoreCase = true)
-                    ) {
+                    exercise.subtitleName(slangMode)?.let { sub ->
                         Text(
-                            text = "«${exercise.slangName}»",
+                            text = sub,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )

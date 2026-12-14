@@ -496,6 +496,7 @@ private fun ExercisePickerSheetContent(
     onSelect: (Exercise) -> Unit,
     onHapticTick: () -> Unit
 ) {
+    val slangMode = LocalSlangMode.current
     var query by remember { mutableStateOf("") }
     var selectedMuscle by remember(initialMuscleFilter) { mutableStateOf(initialMuscleFilter) }
 
@@ -603,17 +604,15 @@ private fun ExercisePickerSheetContent(
                         contentPadding = PaddingValues(14.dp)
                     ) {
                         Text(
-                            text = exercise.name,
+                            text = exercise.displayTitle(slangMode),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (exercise.slangName.isNotBlank() &&
-                            !exercise.slangName.equals(exercise.name, ignoreCase = true)
-                        ) {
+                        exercise.subtitleName(slangMode)?.let { sub ->
                             Text(
-                                text = "«${exercise.slangName}»",
+                                text = sub,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )

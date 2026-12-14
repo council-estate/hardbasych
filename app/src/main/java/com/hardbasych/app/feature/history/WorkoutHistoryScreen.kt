@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -116,7 +117,8 @@ fun WorkoutHistoryScreen(
                         Text(
                             text = "Завершённые тренировки будут автоматически сохраняться здесь",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -276,7 +278,15 @@ private fun formatSetShort(
         val r = set.reps?.toString() ?: "—"
         "${w}кг×$r"
     }
-    MetricType.REPS_ONLY -> "${set.reps ?: "—"} повт."
+    MetricType.REPS_ONLY -> {
+        val extra = set.weight?.let { w ->
+            if (w != 0f) {
+                val formatted = if (w % 1f == 0f) w.toInt().toString() else w.toString()
+                " (${if (w > 0) "+" else ""}${formatted}кг)"
+            } else ""
+        }.orEmpty()
+        "${set.reps ?: "—"} повт.$extra"
+    }
     MetricType.TIME -> "${set.durationSec ?: "—"}с"
     MetricType.DISTANCE_TIME -> "${set.distance ?: "—"}км / ${set.durationSec ?: "—"}с"
     MetricType.LAPS_TIME -> "${set.laps ?: "—"} кр. / ${set.durationSec ?: "—"}с"

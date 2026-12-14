@@ -28,6 +28,6 @@ interface WorkoutSessionRepository {
 
     suspend fun updateSessionMeta(sessionId: Long, name: String, notes: String)
     suspend fun updateSessionDate(sessionId: Long, newStartedAt: Long)
-    suspend fun finishSession(sessionId: Long, notes: String? = null)
+    suspend fun finishSession(sessionId: Long, notes: String? = null, durationMinutes: Int? = null)
     suspend fun discardSession(sessionId: Long)
 }
