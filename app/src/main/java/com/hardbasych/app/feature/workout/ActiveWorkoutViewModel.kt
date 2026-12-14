@@ -181,6 +181,35 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Прогрессивная перегрузка в 1 тап от прошлой тренировки (+2.5 кг или +1 повтор).
+     */
+    fun applyGhostOverload(
+        setEntry: SetEntry,
+        ghostHint: SetEntry,
+        weightDelta: Float = 0f,
+        repsDelta: Int = 0
+    ) {
+        haptics.click()
+        val baseWeight = setEntry.weight ?: ghostHint.weight
+        val baseReps = setEntry.reps ?: ghostHint.reps
+        val updated = setEntry.copy(
+            weight = if (weightDelta != 0f) ((baseWeight ?: 0f) + weightDelta).coerceAtLeast(0f) else baseWeight,
+            reps = if (repsDelta != 0) ((baseReps ?: 0) + repsDelta).coerceAtLeast(1) else baseReps
+        )
+        viewModelScope.launch {
+            sessionRepository.updateSetEntry(updated)
+        }
+    }
+
+    fun updateSessionDate(newStartedAt: Long) {
+        haptics.tick()
+        sessionStartedAt = newStartedAt
+        viewModelScope.launch {
+            sessionRepository.updateSessionDate(sessionId, newStartedAt)
+        }
+    }
+
     fun cycleSetType(setEntry: SetEntry) {
         haptics.tick()
         val nextType = when (setEntry.setType) {

@@ -291,6 +291,17 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
         )
     }
 
+    override suspend fun updateSessionDate(sessionId: Long, newStartedAt: Long) {
+        database.withTransaction {
+            val existing = sessionDao.getById(sessionId) ?: return@withTransaction
+            sessionDao.updateSession(existing.copy(startedAt = newStartedAt))
+            val logs = sessionDao.getLogsForSession(sessionId)
+            logs.forEach { log ->
+                sessionDao.updateExerciseLog(log.copy(recordedAt = newStartedAt))
+            }
+        }
+    }
+
     override suspend fun finishSession(sessionId: Long, notes: String?) {
         database.withTransaction {
             val existing = sessionDao.getById(sessionId) ?: return@withTransaction

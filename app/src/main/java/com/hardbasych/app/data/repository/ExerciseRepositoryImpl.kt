@@ -26,8 +26,11 @@ class ExerciseRepositoryImpl @Inject constructor(
         if (seeded) return
         seedMutex.withLock {
             if (seeded) return
-            if (exerciseDao.count() == 0) {
-                exerciseDao.insertAll(ExerciseSeedData.defaultExercises())
+            val existingNames = exerciseDao.getAllNames().map { it.lowercase() }.toSet()
+            val missing = ExerciseSeedData.defaultExercises()
+                .filter { it.name.lowercase() !in existingNames }
+            if (missing.isNotEmpty()) {
+                exerciseDao.insertAll(missing)
             }
             seeded = true
         }

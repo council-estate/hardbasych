@@ -1,8 +1,13 @@
 package com.hardbasych.app.feature.settings
 
+import android.content.Context
+import android.os.BatteryManager
+import android.os.PowerManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,10 +46,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hardbasych.app.BuildConfig
+import com.hardbasych.app.R
 import com.hardbasych.app.feature.workout.PlateCalculatorSheetContent
 import com.hardbasych.app.ui.components.GlassCard
 import com.hardbasych.app.ui.components.HardbasychBackdrop
@@ -311,18 +321,43 @@ fun SettingsScreen(
                     }
                 }
 
-                // App Info
+                // App Info & Battery-First Status
+                val context = LocalContext.current
+                val isPowerSaving = remember(context) {
+                    val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                    val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+                    val level = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 100
+                    (pm?.isPowerSaveMode == true) || (level in 1..19)
+                }
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "Хардбасыч v${BuildConfig.VERSION_NAME}",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "100% Offline • Без интернета, аккаунтов и облаков",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_hardbasych_logo),
+                            contentDescription = "Хардбасыч",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .border(1.dp, GlassBorderLight, RoundedCornerShape(16.dp))
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Хардбасыч v${BuildConfig.VERSION_NAME}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (isPowerSaving) {
+                                    "Режим энергосбережения активен (0 шейдеров, статичный фон)"
+                                } else {
+                                    "100% Offline • Battery-First Glass UI (0 шейдеров, без облаков)"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))

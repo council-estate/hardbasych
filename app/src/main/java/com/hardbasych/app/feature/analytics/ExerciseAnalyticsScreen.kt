@@ -424,10 +424,12 @@ private fun ExerciseBestStatsRow(
             }
             MetricType.DISTANCE_TIME -> {
                 val maxD = points.maxOfOrNull { it.totalDistance } ?: 0f
-                val maxT = points.maxOfOrNull { it.totalDurationSec } ?: 0
+                val totalDist = points.sumOf { it.totalDistance.toDouble() }.toFloat()
+                val totalSec = points.sumOf { it.totalDurationSec }
+                val avgPace = formatPace(totalDist, totalSec)
                 listOf(
                     "Макс. дист." to "${formatNum(maxD)} км",
-                    "Макс. время" to "${maxT}с"
+                    "Ср. темп" to avgPace
                 )
             }
             MetricType.LAPS_TIME -> {
@@ -527,7 +529,7 @@ private fun SessionPointRowCard(
                     }
                     MetricType.DISTANCE_TIME -> {
                         GlassTagBadge(text = "${formatNum(point.totalDistance)} км", accent = true)
-                        GlassTagBadge(text = "${point.totalDurationSec}с")
+                        GlassTagBadge(text = formatPace(point.totalDistance, point.totalDurationSec))
                     }
                     MetricType.LAPS_TIME -> {
                         GlassTagBadge(text = "${point.totalLaps} кр.", accent = true)
@@ -550,3 +552,11 @@ private fun formatShortDate(timestamp: Long): String =
 
 private fun formatNum(value: Float): String =
     if (value % 1f == 0f) value.toInt().toString() else "%.1f".format(value)
+
+private fun formatPace(distanceKm: Float, durationSec: Int): String {
+    if (distanceKm <= 0.01f || durationSec <= 0) return "—"
+    val secPerKm = (durationSec / distanceKm).toInt()
+    val min = secPerKm / 60
+    val sec = secPerKm % 60
+    return "%d:%02d /км".format(min, sec)
+}

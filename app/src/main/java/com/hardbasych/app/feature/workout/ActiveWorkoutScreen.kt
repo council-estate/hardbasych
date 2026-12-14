@@ -43,6 +43,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +56,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -98,6 +101,10 @@ import com.hardbasych.app.ui.theme.SurfaceDark
 import com.hardbasych.app.ui.theme.SurfaceGlass
 import com.hardbasych.app.ui.theme.SurfaceGlassElevated
 
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
 private val SupersetColors = listOf(
     AccentTertiary,
     Color(0xFFFB923C),
@@ -123,6 +130,7 @@ fun ActiveWorkoutScreen(
     var showSupersetDialog by remember { mutableStateOf(false) }
     var showFinishDialog by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
     var plateCalcTargetSet by remember { mutableStateOf<SetEntry?>(null) }
 
     if (isCoverScreen) {
@@ -239,6 +247,7 @@ fun ActiveWorkoutScreen(
                         onToggleComplete = { set, ghost ->
                             viewModel.toggleSetCompleted(log.exercise.id, set, ghost)
                         },
+                        onApplyGhostOverload = viewModel::applyGhostOverload,
                         onOpenPlateCalc = { set ->
                             onHapticClick()
                             plateCalcTargetSet = set
@@ -378,6 +387,10 @@ fun ActiveWorkoutScreen(
         var notes by remember(uiState.details?.session?.notes) {
             mutableStateOf(uiState.details?.session?.notes.orEmpty())
         }
+        val currentSessionStart = uiState.details?.session?.startedAt ?: System.currentTimeMillis()
+        val formattedDate = remember(currentSessionStart) {
+            SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("ru")).format(Date(currentSessionStart))
+        }
         AlertDialog(
             onDismissRequest = { showFinishDialog = false },
             containerColor = SurfaceDark,
@@ -385,10 +398,16 @@ fun ActiveWorkoutScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Длительность: ${formatDuration(uiState.elapsedSec)}\nВыполнено подходов: ${uiState.completedSetsCount} из ${uiState.totalSetsCount}",
+                        text = "Дата: $formattedDate\nДлительность: ${formatDuration(uiState.elapsedSec)}\nВыполнено подходов: ${uiState.completedSetsCount} из ${uiState.totalSetsCount}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    TextButton(
+                        onClick = { showDatePicker = true },
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Text("Изменить дату тренировки (задним числом)")
+                    }
                     OutlinedTextField(
                         value = notes,
                         onValueChange = { notes = it },
@@ -423,6 +442,35 @@ fun ActiveWorkoutScreen(
                 }
             }
         )
+    }
+
+    // Retroactive Date Picker Dialog
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = uiState.details?.session?.startedAt ?: System.currentTimeMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { picked ->
+                            viewModel.updateSessionDate(picked)
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("Выбрать")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Отмена")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
     }
 
     // Discard Dialog
@@ -545,6 +593,7 @@ private fun ActiveExerciseCard(
     onUpdateSet: (SetEntry) -> Unit,
     onCycleSetType: (SetEntry) -> Unit,
     onToggleComplete: (SetEntry, SetEntry?) -> Unit,
+    onApplyGhostOverload: (SetEntry, SetEntry, Float, Int) -> Unit,
     onOpenPlateCalc: (SetEntry) -> Unit,
     onAddSet: () -> Unit,
     onDeleteSet: (Long) -> Unit,
@@ -667,6 +716,69 @@ private fun ActiveExerciseCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        // Previous workout summary & Progressive Overload micro-buttons (+2.5 кг / +1 повт.)
+        if (ghostSets.isNotEmpty()) {
+            val ghostSummary = remember(ghostSets, log.exercise.metricType) {
+                ghostSets.joinToString(" • ") { g ->
+                    when (log.exercise.metricType) {
+                        MetricType.WEIGHT_REPS -> "${formatFloat(g.weight).ifEmpty { "—" }}×${g.reps ?: "—"}"
+                        MetricType.REPS_ONLY -> {
+                            val extra = g.weight?.let { w ->
+                                if (w != 0f) " (${if (w > 0) "+" else ""}${formatFloat(w)}кг)" else ""
+                            }.orEmpty()
+                            "${g.reps ?: "—"}$extra"
+                        }
+                        MetricType.TIME -> "${g.durationSec ?: "—"}с"
+                        MetricType.DISTANCE_TIME -> "${formatFloat(g.distance).ifEmpty { "—" }}км"
+                        MetricType.LAPS_TIME -> "${g.laps ?: "—"}кр"
+                        MetricType.CUSTOM -> formatFloat(g.weight).ifEmpty { "—" }
+                    }
+                }
+            }
+
+            val nextPendingIdx = log.sets.indexOfFirst { !it.isCompleted }
+            val targetSet = log.sets.getOrNull(nextPendingIdx)
+            val targetGhost = ghostSets.getOrNull(nextPendingIdx) ?: ghostSets.lastOrNull()
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Прошлый раз: $ghostSummary",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                if (targetSet != null && targetGhost != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (log.exercise.metricType == MetricType.WEIGHT_REPS) {
+                            TimerChipButton(
+                                label = "+2.5 кг",
+                                accent = true,
+                                onClick = { onApplyGhostOverload(targetSet, targetGhost, 2.5f, 0) }
+                            )
+                        }
+                        if (log.exercise.metricType == MetricType.WEIGHT_REPS ||
+                            log.exercise.metricType == MetricType.REPS_ONLY
+                        ) {
+                            TimerChipButton(
+                                label = "+1 повт.",
+                                accent = true,
+                                onClick = { onApplyGhostOverload(targetSet, targetGhost, 0f, 1) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Column headers for the selected MetricType
         MetricHeaderRow(
             metricType = log.exercise.metricType,
@@ -746,6 +858,7 @@ private fun MetricHeaderRow(
                 Text("Повторы", style = labelStyle, color = labelColor, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
             }
             MetricType.REPS_ONLY -> {
+                Text("± кг (доп.)", style = labelStyle, color = labelColor, textAlign = TextAlign.Center, modifier = Modifier.weight(0.85f))
                 Text("Повторы", style = labelStyle, color = labelColor, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
             }
             MetricType.TIME -> {
@@ -877,6 +990,13 @@ private fun SetEntryRow(
                 )
             }
             MetricType.REPS_ONLY -> {
+                SignedFloatMetricInput(
+                    setId = setEntry.id,
+                    value = setEntry.weight,
+                    ghostValue = ghostHint?.weight,
+                    onValueChange = { onUpdateSet(setEntry.copy(weight = it)) },
+                    modifier = Modifier.weight(0.85f)
+                )
                 IntMetricInput(
                     setId = setEntry.id,
                     value = setEntry.reps,
@@ -1138,6 +1258,38 @@ private fun CoverScreenWorkoutContent(
             }
         }
     }
+}
+
+@Composable
+private fun SignedFloatMetricInput(
+    setId: Long,
+    value: Float?,
+    ghostValue: Float?,
+    onValueChange: (Float?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var text by remember(setId) { mutableStateOf(formatFloat(value)) }
+
+    LaunchedEffect(value) {
+        val localParsed = text.replace(',', '.').toFloatOrNull()
+        if (localParsed != value) {
+            text = formatFloat(value)
+        }
+    }
+
+    CompactGlassNumberField(
+        text = text,
+        placeholder = ghostValue?.let(::formatFloat) ?: "0",
+        keyboardType = KeyboardType.Text,
+        onTextChange = { raw ->
+            val sanitized = raw.replace(',', '.')
+            if (sanitized.isEmpty() || sanitized == "-" || sanitized.matches(Regex("^-?\\d{0,3}(\\.\\d{0,1})?$"))) {
+                text = sanitized
+                onValueChange(sanitized.toFloatOrNull())
+            }
+        },
+        modifier = modifier
+    )
 }
 
 @Composable
