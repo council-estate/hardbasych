@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -37,6 +39,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.hardbasych.app.feature.analytics.AnalyticsScreen
+import com.hardbasych.app.feature.analytics.ExerciseAnalyticsScreen
 import com.hardbasych.app.feature.catalog.ExerciseCatalogScreen
 import com.hardbasych.app.feature.create.CreateExerciseScreen
 import com.hardbasych.app.feature.detail.ExerciseDetailScreen
@@ -57,6 +61,9 @@ object Routes {
     const val ACTIVE_WORKOUT = "active_workout/{sessionId}"
     const val HISTORY = "history"
 
+    const val ANALYTICS = "analytics"
+    const val EXERCISE_ANALYTICS = "exercise_analytics/{exerciseId}"
+
     const val CATALOG = "catalog"
     const val DETAIL = "exercise/{exerciseId}"
     const val CREATE_EXERCISE = "create_exercise"
@@ -65,6 +72,7 @@ object Routes {
     fun templateEditor(poolId: Long, templateId: Long = 0L): String =
         "template_editor/$poolId/$templateId"
     fun activeWorkout(sessionId: Long): String = "active_workout/$sessionId"
+    fun exerciseAnalytics(exerciseId: Long): String = "exercise_analytics/$exerciseId"
     fun detail(exerciseId: Long): String = "exercise/$exerciseId"
 }
 
@@ -79,7 +87,9 @@ fun HardbasychNavHost(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val showBottomBar = currentRoute == Routes.POOLS || currentRoute == Routes.CATALOG
+    val showBottomBar = currentRoute == Routes.POOLS ||
+        currentRoute == Routes.ANALYTICS ||
+        currentRoute == Routes.CATALOG
 
     val topLevelBottomPadding = PaddingValues(bottom = 86.dp)
 
@@ -169,6 +179,29 @@ fun HardbasychNavHost(
                 )
             }
 
+            composable(route = Routes.ANALYTICS) {
+                AnalyticsScreen(
+                    onExerciseAnalyticsClick = { exId ->
+                        navController.navigate(Routes.exerciseAnalytics(exId))
+                    },
+                    onHapticTick = haptics::tick,
+                    onHapticClick = haptics::click,
+                    bottomPadding = topLevelBottomPadding
+                )
+            }
+
+            composable(
+                route = Routes.EXERCISE_ANALYTICS,
+                arguments = listOf(
+                    navArgument("exerciseId") { type = NavType.LongType }
+                )
+            ) {
+                ExerciseAnalyticsScreen(
+                    onBackClick = { navController.popBackStack() },
+                    onHapticTick = haptics::tick
+                )
+            }
+
             composable(route = Routes.CATALOG) {
                 ExerciseCatalogScreen(
                     onExerciseClick = { id ->
@@ -191,6 +224,9 @@ fun HardbasychNavHost(
             ) {
                 ExerciseDetailScreen(
                     onBackClick = { navController.popBackStack() },
+                    onOpenAnalytics = { exId ->
+                        navController.navigate(Routes.exerciseAnalytics(exId))
+                    },
                     onHapticClick = haptics::click
                 )
             }
@@ -256,6 +292,13 @@ private fun GlassBottomBar(
             modifier = Modifier.weight(1f)
         )
         GlassNavItem(
+            label = "Аналитика",
+            icon = Icons.Rounded.Insights,
+            selected = currentRoute == Routes.ANALYTICS,
+            onClick = { onSelectRoute(Routes.ANALYTICS) },
+            modifier = Modifier.weight(1f)
+        )
+        GlassNavItem(
             label = "Справочник",
             icon = Icons.Rounded.MenuBook,
             selected = currentRoute == Routes.CATALOG,
@@ -293,11 +336,13 @@ private fun GlassNavItem(
             tint = contentColor,
             modifier = Modifier.size(20.dp)
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = contentColor
+            style = MaterialTheme.typography.labelMedium,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

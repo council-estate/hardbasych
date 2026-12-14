@@ -1,5 +1,6 @@
 package com.hardbasych.app.feature.detail
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,16 +12,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,11 +43,13 @@ import com.hardbasych.app.ui.components.GlassCard
 import com.hardbasych.app.ui.components.GlassTagBadge
 import com.hardbasych.app.ui.components.HardbasychBackdrop
 import com.hardbasych.app.ui.components.MuscleHighlightDiagram
+import com.hardbasych.app.ui.theme.HardbasychRadii
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExerciseDetailScreen(
     onBackClick: () -> Unit,
+    onOpenAnalytics: (Long) -> Unit,
     onHapticClick: () -> Unit,
     viewModel: ExerciseDetailViewModel = hiltViewModel()
 ) {
@@ -162,6 +170,29 @@ fun ExerciseDetailScreen(
                                 text = "Синонимы: ${exercise.aliases.joinToString(", ")}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        OutlinedButton(
+                            onClick = {
+                                onHapticClick()
+                                onOpenAnalytics(exercise.id)
+                            },
+                            shape = RoundedCornerShape(HardbasychRadii.Button),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ShowChart,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Графики прогресса",
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
