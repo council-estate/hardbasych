@@ -27,7 +27,11 @@ interface WorkoutSessionRepository {
     suspend fun ungroupSuperset(sessionId: Long, exerciseLogId: Long)
 
     suspend fun updateSessionMeta(sessionId: Long, name: String, notes: String)
-    suspend fun updateSessionDate(sessionId: Long, newStartedAt: Long)
-    suspend fun finishSession(sessionId: Long, notes: String? = null, durationMinutes: Int? = null)
+    suspend fun finishSession(
+        sessionId: Long,
+        notes: String? = null,
+        overrideStartedAt: Long? = null,
+        durationMinutes: Int? = null
+    )
     suspend fun discardSession(sessionId: Long)
 }

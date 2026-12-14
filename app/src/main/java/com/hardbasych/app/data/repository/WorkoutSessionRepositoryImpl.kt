@@ -291,34 +291,40 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
         )
     }
 
-    override suspend fun updateSessionDate(sessionId: Long, newStartedAt: Long) {
-        database.withTransaction {
-            val existing = sessionDao.getById(sessionId) ?: return@withTransaction
-            sessionDao.updateSession(existing.copy(startedAt = newStartedAt))
-            val logs = sessionDao.getLogsForSession(sessionId)
-            logs.forEach { log ->
-                sessionDao.updateExerciseLog(log.copy(recordedAt = newStartedAt))
-            }
-        }
-    }
-
-    override suspend fun finishSession(sessionId: Long, notes: String?, durationMinutes: Int?) {
+    override suspend fun finishSession(
+        sessionId: Long,
+        notes: String?,
+        overrideStartedAt: Long?,
+        durationMinutes: Int?
+    ) {
         database.withTransaction {
             val existing = sessionDao.getById(sessionId) ?: return@withTransaction
             val now = System.currentTimeMillis()
-            val computedFinishedAt = if (durationMinutes != null && durationMinutes > 0) {
-                existing.startedAt + durationMinutes.coerceIn(1, 600) * 60_000L
+
+            val finalStartedAt = overrideStartedAt ?: existing.startedAt
+            val finalFinishedAt = if (overrideStartedAt != null && durationMinutes != null && durationMinutes > 0) {
+                finalStartedAt + durationMinutes.coerceIn(1, 600) * 60_000L
             } else {
-                maxOf(now, existing.startedAt + 60_000L)
+                maxOf(now, finalStartedAt + 60_000L)
             }
+
             sessionDao.updateSession(
                 existing.copy(
-                    finishedAt = computedFinishedAt,
+                    startedAt = finalStartedAt,
+                    finishedAt = finalFinishedAt,
                     notes = notes?.trim() ?: existing.notes
                 )
             )
+
+            if (overrideStartedAt != null) {
+                val logs = sessionDao.getLogsForSession(sessionId)
+                logs.forEach { log ->
+                    sessionDao.updateExerciseLog(log.copy(recordedAt = finalStartedAt))
+                }
+            }
+
             existing.templateId?.let { templateId ->
-                templateDao.updateLastPerformedAt(templateId, computedFinishedAt)
+                templateDao.updateLastPerformedAt(templateId, finalFinishedAt)
             }
         }
     }

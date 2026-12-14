@@ -202,14 +202,6 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
-    fun updateSessionDate(newStartedAt: Long) {
-        haptics.tick()
-        sessionStartedAt = newStartedAt
-        viewModelScope.launch {
-            sessionRepository.updateSessionDate(sessionId, newStartedAt)
-        }
-    }
-
     fun cycleSetType(setEntry: SetEntry) {
         haptics.tick()
         val nextType = when (setEntry.setType) {
@@ -298,11 +290,21 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
-    fun finishWorkout(notes: String, durationMinutes: Int?, onFinished: () -> Unit) {
+    fun finishWorkout(
+        notes: String,
+        overrideStartedAt: Long? = null,
+        durationMinutes: Int? = null,
+        onFinished: () -> Unit
+    ) {
         restTimerManager.skip()
         haptics.confirm()
         viewModelScope.launch {
-            sessionRepository.finishSession(sessionId, notes, durationMinutes)
+            sessionRepository.finishSession(
+                sessionId = sessionId,
+                notes = notes,
+                overrideStartedAt = overrideStartedAt,
+                durationMinutes = durationMinutes
+            )
             onFinished()
         }
     }

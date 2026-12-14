@@ -54,14 +54,18 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -102,6 +106,9 @@ import com.hardbasych.app.ui.theme.SurfaceGlass
 import com.hardbasych.app.ui.theme.SurfaceGlassElevated
 
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.Date
 import java.util.Locale
 
@@ -131,7 +138,17 @@ fun ActiveWorkoutScreen(
     var showFinishDialog by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
-    var finishDurationText by remember { mutableStateOf("") }
+    var showStartTimePicker by remember { mutableStateOf(false) }
+    var showEndTimePicker by remember { mutableStateOf(false) }
+
+    // Изолированное состояние для режима «Задним числом» (никогда не сбивает реальный таймер тренировки)
+    var isRetroactive by remember { mutableStateOf(false) }
+    var retroStartMillis by remember {
+        mutableLongStateOf(System.currentTimeMillis() - 60L * 60_000L)
+    }
+    var retroDurationText by remember { mutableStateOf("60") }
+    var finishNotes by remember { mutableStateOf<String?>(null) }
+
     var plateCalcTargetSet by remember { mutableStateOf<SetEntry?>(null) }
 
     if (isCoverScreen) {
@@ -194,8 +211,9 @@ fun ActiveWorkoutScreen(
                 Button(
                     onClick = {
                         onHapticClick()
-                        val defaultMins = (uiState.elapsedSec / 60L).toInt().coerceIn(1, 300)
-                        finishDurationText = defaultMins.toString()
+                        if (finishNotes == null) {
+                            finishNotes = uiState.details?.session?.notes.orEmpty()
+                        }
                         showFinishDialog = true
                     },
                     shape = RoundedCornerShape(HardbasychRadii.Button),
@@ -387,62 +405,140 @@ fun ActiveWorkoutScreen(
 
     // Finish Workout Dialog
     if (showFinishDialog) {
-        var notes by remember(uiState.details?.session?.notes) {
-            mutableStateOf(uiState.details?.session?.notes.orEmpty())
+        val realSessionStart = uiState.details?.session?.startedAt ?: System.currentTimeMillis()
+        val realStartLabel = remember(realSessionStart) {
+            SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("ru")).format(Date(realSessionStart))
         }
-        val currentSessionStart = uiState.details?.session?.startedAt ?: System.currentTimeMillis()
-        val formattedDate = remember(currentSessionStart) {
-            SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("ru")).format(Date(currentSessionStart))
+
+        val parsedRetroMins = retroDurationText.toIntOrNull()?.coerceIn(1, 600) ?: 60
+        val retroEndMillis = retroStartMillis + parsedRetroMins * 60_000L
+
+        val retroDateLabel = remember(retroStartMillis) {
+            SimpleDateFormat("dd MMM yyyy", Locale("ru")).format(Date(retroStartMillis))
         }
+        val retroStartTimeLabel = remember(retroStartMillis) {
+            SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(retroStartMillis))
+        }
+        val retroEndTimeLabel = remember(retroEndMillis) {
+            SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(retroEndMillis))
+        }
+
         AlertDialog(
             onDismissRequest = { showFinishDialog = false },
             containerColor = SurfaceDark,
             title = { Text("Завершить тренировку?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Дата: $formattedDate\nВыполнено подходов: ${uiState.completedSetsCount} из ${uiState.totalSetsCount}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedButton(
-                        onClick = { showDatePicker = true },
-                        shape = RoundedCornerShape(HardbasychRadii.Chip),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    if (!isRetroactive) {
                         Text(
-                            text = "Изменить дату (задним числом)",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = "Начало: $realStartLabel\nДлительность: ${formatDuration(uiState.elapsedSec)}\nВыполнено подходов: ${uiState.completedSetsCount} из ${uiState.totalSetsCount}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Text(
+                            text = "Выполнено подходов: ${uiState.completedSetsCount} из ${uiState.totalSetsCount}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    OutlinedTextField(
-                        value = finishDurationText,
-                        onValueChange = { raw ->
-                            if (raw.isEmpty() || raw.matches(Regex("^\\d{0,3}$"))) {
-                                finishDurationText = raw
+
+                    // Retroactive Mode Toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Задним числом",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Switch(
+                            checked = isRetroactive,
+                            onCheckedChange = {
+                                onHapticTick()
+                                isRetroactive = it
                             }
-                        },
-                        label = { Text("Длительность (мин)") },
-                        placeholder = { Text("60") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = RoundedCornerShape(HardbasychRadii.Input),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = SurfaceGlassElevated,
-                            unfocusedContainerColor = SurfaceGlassElevated,
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = GlassBorderLight
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        )
+                    }
+
+                    if (isRetroactive) {
+                        OutlinedButton(
+                            onClick = { showDatePicker = true },
+                            shape = RoundedCornerShape(HardbasychRadii.Chip),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Дата: $retroDateLabel",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { showStartTimePicker = true },
+                                shape = RoundedCornerShape(HardbasychRadii.Chip),
+                                border = BorderStroke(1.dp, GlassBorderLight),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = "Начало: $retroStartTimeLabel",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = { showEndTimePicker = true },
+                                shape = RoundedCornerShape(HardbasychRadii.Chip),
+                                border = BorderStroke(1.dp, GlassBorderLight),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = "Конец: $retroEndTimeLabel",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = retroDurationText,
+                            onValueChange = { raw ->
+                                if (raw.isEmpty() || raw.matches(Regex("^\\d{0,3}$"))) {
+                                    retroDurationText = raw
+                                }
+                            },
+                            label = { Text("Длительность (мин)") },
+                            placeholder = { Text("60") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = RoundedCornerShape(HardbasychRadii.Input),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = SurfaceGlassElevated,
+                                unfocusedContainerColor = SurfaceGlassElevated,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = GlassBorderLight
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
                     OutlinedTextField(
-                        value = notes,
-                        onValueChange = { notes = it },
+                        value = finishNotes.orEmpty(),
+                        onValueChange = { finishNotes = it },
                         label = { Text("Заметка к тренировке") },
                         placeholder = { Text("Самочувствие, темп, акценты...") },
                         minLines = 2,
@@ -462,12 +558,22 @@ fun ActiveWorkoutScreen(
                 TextButton(
                     onClick = {
                         showFinishDialog = false
-                        val mins = finishDurationText.toIntOrNull()?.coerceIn(1, 600)
-                        viewModel.finishWorkout(
-                            notes = notes,
-                            durationMinutes = mins,
-                            onFinished = onWorkoutFinished
-                        )
+                        val notesToSave = finishNotes.orEmpty()
+                        if (isRetroactive) {
+                            viewModel.finishWorkout(
+                                notes = notesToSave,
+                                overrideStartedAt = retroStartMillis,
+                                durationMinutes = parsedRetroMins,
+                                onFinished = onWorkoutFinished
+                            )
+                        } else {
+                            viewModel.finishWorkout(
+                                notes = notesToSave,
+                                overrideStartedAt = null,
+                                durationMinutes = null,
+                                onFinished = onWorkoutFinished
+                            )
+                        }
                     }
                 ) {
                     Text("Сохранить и выйти")
@@ -481,23 +587,21 @@ fun ActiveWorkoutScreen(
         )
     }
 
-    // Retroactive Date Picker Dialog
+    // Retroactive Date Picker Dialog (modifies ONLY retroStartMillis)
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = uiState.details?.session?.startedAt ?: System.currentTimeMillis()
+            initialSelectedDateMillis = retroStartMillis
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        datePickerState.selectedDateMillis?.let { picked ->
-                            viewModel.updateSessionDate(picked)
-                            // Если выбрана прошлая дата и длительность была 0..2 мин или > 300 мин — ставим разумные 60 мин
-                            val curMins = finishDurationText.toIntOrNull()
-                            if (curMins == null || curMins > 300) {
-                                finishDurationText = "60"
-                            }
+                        datePickerState.selectedDateMillis?.let { pickedUtcMillis ->
+                            val zone = ZoneId.systemDefault()
+                            val pickedDate = Instant.ofEpochMilli(pickedUtcMillis).atZone(ZoneOffset.UTC).toLocalDate()
+                            val preservedTime = Instant.ofEpochMilli(retroStartMillis).atZone(zone).toLocalTime()
+                            retroStartMillis = pickedDate.atTime(preservedTime).atZone(zone).toInstant().toEpochMilli()
                         }
                         showDatePicker = false
                     }
@@ -513,6 +617,87 @@ fun ActiveWorkoutScreen(
         ) {
             DatePicker(state = datePickerState)
         }
+    }
+
+    // Retroactive Start Time Picker Dialog (modifies ONLY retroStartMillis)
+    if (showStartTimePicker) {
+        val zone = ZoneId.systemDefault()
+        val startZdt = Instant.ofEpochMilli(retroStartMillis).atZone(zone)
+        val timePickerState = rememberTimePickerState(
+            initialHour = startZdt.hour,
+            initialMinute = startZdt.minute,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showStartTimePicker = false },
+            containerColor = SurfaceDark,
+            title = { Text("Время начала") },
+            text = { TimePicker(state = timePickerState) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        retroStartMillis = startZdt.toLocalDate()
+                            .atTime(timePickerState.hour, timePickerState.minute)
+                            .atZone(zone)
+                            .toInstant()
+                            .toEpochMilli()
+                        showStartTimePicker = false
+                    }
+                ) {
+                    Text("Готово")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStartTimePicker = false }) {
+                    Text("Отмена")
+                }
+            }
+        )
+    }
+
+    // Retroactive End Time Picker Dialog (modifies ONLY retroDurationText)
+    if (showEndTimePicker) {
+        val zone = ZoneId.systemDefault()
+        val curMins = retroDurationText.toIntOrNull()?.coerceIn(1, 600) ?: 60
+        val endZdt = Instant.ofEpochMilli(retroStartMillis + curMins * 60_000L).atZone(zone)
+        val timePickerState = rememberTimePickerState(
+            initialHour = endZdt.hour,
+            initialMinute = endZdt.minute,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showEndTimePicker = false },
+            containerColor = SurfaceDark,
+            title = { Text("Время окончания") },
+            text = { TimePicker(state = timePickerState) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val startZdt = Instant.ofEpochMilli(retroStartMillis).atZone(zone)
+                        var candidateEnd = startZdt.toLocalDate()
+                            .atTime(timePickerState.hour, timePickerState.minute)
+                            .atZone(zone)
+                            .toInstant()
+                            .toEpochMilli()
+                        if (candidateEnd <= retroStartMillis) {
+                            candidateEnd += 24L * 60 * 60 * 1000
+                        }
+                        val newDurationMins = ((candidateEnd - retroStartMillis) / 60_000L)
+                            .toInt()
+                            .coerceIn(1, 600)
+                        retroDurationText = newDurationMins.toString()
+                        showEndTimePicker = false
+                    }
+                ) {
+                    Text("Готово")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEndTimePicker = false }) {
+                    Text("Отмена")
+                }
+            }
+        )
     }
 
     // Discard Dialog
