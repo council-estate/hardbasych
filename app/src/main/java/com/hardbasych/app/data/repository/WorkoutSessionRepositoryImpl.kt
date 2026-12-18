@@ -187,6 +187,34 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
         sessionDao.deleteExerciseLogById(exerciseLogId)
     }
 
+    override suspend fun moveExerciseInSession(sessionId: Long, fromIndex: Int, toIndex: Int) {
+        database.withTransaction {
+            val logs = sessionDao.getLogsForSession(sessionId).sortedBy { it.orderIndex }.toMutableList()
+            if (fromIndex !in logs.indices || toIndex !in logs.indices || fromIndex == toIndex) {
+                return@withTransaction
+            }
+            val moved = logs.removeAt(fromIndex)
+            logs.add(toIndex, moved)
+            logs.forEachIndexed { idx, log ->
+                if (log.orderIndex != idx) {
+                    sessionDao.updateExerciseLog(log.copy(orderIndex = idx))
+                }
+            }
+        }
+    }
+
+    override suspend fun swapExerciseInSession(
+        sessionId: Long,
+        exerciseLogId: Long,
+        newExerciseId: Long
+    ) {
+        database.withTransaction {
+            val logs = sessionDao.getLogsForSession(sessionId)
+            val target = logs.firstOrNull { it.id == exerciseLogId } ?: return@withTransaction
+            sessionDao.updateExerciseLog(target.copy(exerciseId = newExerciseId))
+        }
+    }
+
     override suspend fun addSetCopyPrevious(exerciseLogId: Long) {
         database.withTransaction {
             val currentSets = sessionDao.getSetsForLog(exerciseLogId)
@@ -312,14 +340,17 @@ class WorkoutSessionRepositoryImpl @Inject constructor(
             }
             val finalNotes = notes?.trim() ?: existing.notes
 
+            val wasActive = existing.finishedAt == null
             sessionDao.markSessionFinished(
                 sessionId = sessionId,
                 startedAt = finalStartedAt,
                 finishedAt = finalFinishedAt,
                 notes = finalNotes
             )
-            // Гарантируем, что не осталось «висящих» незавершённых дублей
-            sessionDao.deleteOtherUnfinishedSessions(sessionId)
+            // Гарантируем, что при завершении активной тренировки не осталось «висящих» дублей
+            if (wasActive) {
+                sessionDao.deleteOtherUnfinishedSessions(sessionId)
+            }
 
             if (overrideStartedAt != null) {
                 val logs = sessionDao.getLogsForSession(sessionId)

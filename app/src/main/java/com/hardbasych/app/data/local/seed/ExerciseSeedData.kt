@@ -12,5 +12,6 @@ object ExerciseSeedData {
         addAll(ExerciseSeedUpperBody.exercises())
         addAll(ExerciseSeedLowerAndArms.exercises())
         addAll(ExerciseSeedCoreAndCardio.exercises())
+        addAll(ExerciseSeedExtended.exercises())
     }
 }

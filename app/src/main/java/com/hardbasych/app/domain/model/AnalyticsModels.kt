@@ -63,7 +63,13 @@ data class ExerciseSessionPoint(
     val completedSetsCount: Int = 0
 )
 
+data class WeightRepsPoint(
+    val reps: Int,
+    val maxWeightKg: Float
+)
+
 data class ExerciseAnalyticsData(
     val exercise: Exercise,
-    val points: List<ExerciseSessionPoint> = emptyList()
+    val points: List<ExerciseSessionPoint> = emptyList(),
+    val weightByReps: List<WeightRepsPoint> = emptyList()
 )

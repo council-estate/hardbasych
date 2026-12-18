@@ -7,7 +7,10 @@ import com.hardbasych.app.domain.model.ActiveWorkoutDetails
 import com.hardbasych.app.domain.model.Exercise
 import com.hardbasych.app.domain.model.SetEntry
 import com.hardbasych.app.domain.model.SetType
+import com.hardbasych.app.domain.model.TemplateExerciseItem
+import com.hardbasych.app.domain.model.WorkoutPool
 import com.hardbasych.app.domain.repository.ExerciseRepository
+import com.hardbasych.app.domain.repository.WorkoutPoolRepository
 import com.hardbasych.app.domain.repository.WorkoutSessionRepository
 import com.hardbasych.app.ui.haptics.HapticFeedbackHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,6 +39,9 @@ data class ActiveWorkoutUiState(
     val elapsedSec: Long = 0L,
     val isLoading: Boolean = true
 ) {
+    val isEditingHistory: Boolean
+        get() = details?.session?.finishedAt != null
+
     val completedSetsCount: Int
         get() = details?.exerciseLogs?.sumOf { log -> log.sets.count { it.isCompleted } } ?: 0
 
@@ -47,6 +53,7 @@ data class ActiveWorkoutUiState(
 class ActiveWorkoutViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val sessionRepository: WorkoutSessionRepository,
+    private val poolRepository: WorkoutPoolRepository,
     exerciseRepository: ExerciseRepository,
     private val restTimerManager: RestTimerManager,
     private val haptics: HapticFeedbackHelper
@@ -68,6 +75,22 @@ class ActiveWorkoutViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyList()
         )
+
+    val pools: StateFlow<List<WorkoutPool>> = poolRepository.observePoolSummaries()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+        .let { summariesFlow ->
+            kotlinx.coroutines.flow.MutableStateFlow<List<WorkoutPool>>(emptyList()).also { target ->
+                viewModelScope.launch {
+                    summariesFlow.collect { list ->
+                        target.value = list.map { it.pool }
+                    }
+                }
+            }
+        }
 
     val uiState: StateFlow<ActiveWorkoutUiState> = combine(
         sessionRepository.observeSessionDetails(sessionId),
@@ -161,6 +184,46 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
+    fun moveExercise(fromIndex: Int, toIndex: Int) {
+        haptics.tick()
+        viewModelScope.launch {
+            sessionRepository.moveExerciseInSession(sessionId, fromIndex, toIndex)
+        }
+    }
+
+    fun swapExercise(exerciseLogId: Long, newExerciseId: Long) {
+        haptics.confirm()
+        if (requestedGhostIds.add(newExerciseId)) {
+            loadGhostAndRecords(newExerciseId)
+        }
+        viewModelScope.launch {
+            sessionRepository.swapExerciseInSession(sessionId, exerciseLogId, newExerciseId)
+        }
+    }
+
+    fun saveAsTemplate(poolId: Long, templateName: String, onSaved: () -> Unit) {
+        val currentDetails = uiState.value.details ?: return
+        val name = templateName.trim().ifEmpty { currentDetails.session.name }
+        val items = currentDetails.exerciseLogs.mapIndexed { idx, log ->
+            TemplateExerciseItem(
+                exercise = log.exercise,
+                orderIndex = idx,
+                defaultSetsCount = log.sets.size.coerceIn(1, 20)
+            )
+        }
+        haptics.confirm()
+        viewModelScope.launch {
+            poolRepository.saveTemplate(
+                poolId = poolId,
+                templateId = null,
+                name = name,
+                notes = currentDetails.session.notes,
+                exercises = items
+            )
+            onSaved()
+        }
+    }
+
     fun addSetCopyPrevious(exerciseLogId: Long) {
         haptics.click()
         viewModelScope.launch {
@@ -238,7 +301,9 @@ class ActiveWorkoutViewModel @Inject constructor(
             } else {
                 haptics.confirm()
             }
-            restTimerManager.start()
+            if (!uiState.value.isEditingHistory) {
+                restTimerManager.start()
+            }
         } else {
             prBadges.update { it - filled.id }
             haptics.tick()

@@ -3,6 +3,8 @@ package com.hardbasych.app.feature.analytics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +40,7 @@ import com.hardbasych.app.ui.components.GlassCard
 import com.hardbasych.app.ui.components.GlassFilterChip
 import com.hardbasych.app.ui.components.GlassTagBadge
 import com.hardbasych.app.ui.components.HardbasychBackdrop
+import com.hardbasych.app.ui.theme.AccentSecondary
 import com.hardbasych.app.ui.theme.AccentSky
 import com.hardbasych.app.ui.theme.AccentTertiary
 import com.hardbasych.app.ui.theme.LocalSlangMode
@@ -46,6 +49,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExerciseAnalyticsScreen(
     onBackClick: () -> Unit,
@@ -175,6 +179,42 @@ fun ExerciseAnalyticsScreen(
                                         primaryColor = AccentSky,
                                         secondaryColor = AccentTertiary
                                     )
+                                }
+                            }
+
+                            item(key = "weight_to_reps_chart") {
+                                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = "Вес к повторениям (кривая силы)",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    ProgressLineChart(
+                                        points = data.weightByReps.map {
+                                            ChartPoint(
+                                                timestamp = it.reps.toLong(),
+                                                label = "${it.reps} повт.",
+                                                value = it.maxWeightKg
+                                            )
+                                        },
+                                        primaryLabel = "Макс. вес на кол-во повторений (кг)",
+                                        primaryColor = AccentSecondary
+                                    )
+                                    if (data.weightByReps.isNotEmpty()) {
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            data.weightByReps.forEach { pt ->
+                                                GlassTagBadge(
+                                                    text = "${pt.reps}× • ${formatNum(pt.maxWeightKg)} кг",
+                                                    accent = true
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
 

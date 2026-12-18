@@ -504,7 +504,8 @@ private fun ExercisePickerSheetContent(
         val trimmed = query.trim()
         exercises.filter { ex ->
             if (excludedExerciseId != null && ex.id == excludedExerciseId) return@filter false
-            val matchesMuscle = selectedMuscle == null ||
+            // Если пользователь ввёл поисковый запрос — ищем сразу по ВСЕЙ базе упражнений, а не только по фильтру мышц
+            val matchesMuscle = trimmed.isNotEmpty() || selectedMuscle == null ||
                 ex.primaryMuscle == selectedMuscle ||
                 selectedMuscle in ex.secondaryMuscles
             val matchesQuery = trimmed.isEmpty() ||

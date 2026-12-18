@@ -133,6 +133,9 @@ fun HardbasychNavHost(
             composable(route = Routes.HISTORY) {
                 WorkoutHistoryScreen(
                     onBackClick = { navController.popBackStack() },
+                    onEditWorkout = { sessionId ->
+                        navController.navigate(Routes.activeWorkout(sessionId))
+                    },
                     onHapticTick = haptics::tick,
                     onHapticClick = haptics::click
                 )
@@ -170,7 +173,12 @@ fun HardbasychNavHost(
                 ActiveWorkoutScreen(
                     onBackClick = { navController.popBackStack() },
                     onWorkoutFinished = {
-                        navController.popBackStack(Routes.POOLS, inclusive = false)
+                        val prevRoute = navController.previousBackStackEntry?.destination?.route
+                        if (prevRoute == Routes.HISTORY) {
+                            navController.popBackStack()
+                        } else {
+                            navController.popBackStack(Routes.POOLS, inclusive = false)
+                        }
                     },
                     onHapticTick = haptics::tick,
                     onHapticClick = haptics::click

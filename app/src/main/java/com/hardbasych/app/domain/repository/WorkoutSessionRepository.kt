@@ -15,6 +15,8 @@ interface WorkoutSessionRepository {
 
     suspend fun addExerciseToSession(sessionId: Long, exerciseId: Long): Long
     suspend fun removeExerciseFromSession(exerciseLogId: Long)
+    suspend fun moveExerciseInSession(sessionId: Long, fromIndex: Int, toIndex: Int)
+    suspend fun swapExerciseInSession(sessionId: Long, exerciseLogId: Long, newExerciseId: Long)
 
     suspend fun addSetCopyPrevious(exerciseLogId: Long)
     suspend fun updateSetEntry(setEntry: SetEntry)

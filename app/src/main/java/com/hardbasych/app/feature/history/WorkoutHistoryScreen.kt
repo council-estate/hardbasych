@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -52,6 +53,7 @@ import java.util.Locale
 @Composable
 fun WorkoutHistoryScreen(
     onBackClick: () -> Unit,
+    onEditWorkout: (Long) -> Unit,
     onHapticTick: () -> Unit,
     onHapticClick: () -> Unit,
     viewModel: WorkoutHistoryViewModel = hiltViewModel()
@@ -134,6 +136,10 @@ fun WorkoutHistoryScreen(
                     ) { details ->
                         HistoryWorkoutCard(
                             details = details,
+                            onEditClick = {
+                                onHapticClick()
+                                onEditWorkout(details.session.id)
+                            },
                             onDeleteClick = {
                                 onHapticTick()
                                 deletingWorkout = details
@@ -174,6 +180,7 @@ fun WorkoutHistoryScreen(
 @Composable
 private fun HistoryWorkoutCard(
     details: ActiveWorkoutDetails,
+    onEditClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     val dateLabel = remember(details.session.startedAt) {
@@ -210,13 +217,23 @@ private fun HistoryWorkoutCard(
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-            IconButton(onClick = onDeleteClick, modifier = Modifier.size(32.dp)) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "Удалить",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onEditClick, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = "Редактировать тренировку",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                IconButton(onClick = onDeleteClick, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = "Удалить",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
 

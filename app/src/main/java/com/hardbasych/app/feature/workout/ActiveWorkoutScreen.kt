@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -38,8 +40,11 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -90,6 +95,7 @@ import com.hardbasych.app.domain.model.MetricType
 import com.hardbasych.app.domain.model.MuscleGroup
 import com.hardbasych.app.domain.model.SetEntry
 import com.hardbasych.app.domain.model.SetType
+import com.hardbasych.app.domain.model.WorkoutPool
 import com.hardbasych.app.ui.components.GlassCard
 import com.hardbasych.app.ui.components.GlassFilterChip
 import com.hardbasych.app.ui.components.GlassSearchBar
@@ -132,24 +138,43 @@ fun ActiveWorkoutScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val allExercises by viewModel.allExercises.collectAsStateWithLifecycle()
+    val pools by viewModel.pools.collectAsStateWithLifecycle()
     val slangMode = LocalSlangMode.current
     val isCoverScreen = LocalConfiguration.current.screenHeightDp < 480
+    val isEditingHistory = uiState.isEditingHistory
 
     var showAddExerciseSheet by remember { mutableStateOf(false) }
+    var swappingLog by remember { mutableStateOf<ActiveExerciseLog?>(null) }
     var showSupersetDialog by remember { mutableStateOf(false) }
+    var showSaveTemplateDialog by remember { mutableStateOf(false) }
+    var templateSavedMessage by remember { mutableStateOf<String?>(null) }
     var showFinishDialog by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showStartTimePicker by remember { mutableStateOf(false) }
     var showEndTimePicker by remember { mutableStateOf(false) }
 
-    // Изолированное состояние для режима «Задним числом» (никогда не сбивает реальный таймер тренировки)
+    // Изолированное состояние для режима «Задним числом» / редактирования истории
     var isRetroactive by remember { mutableStateOf(false) }
     var retroStartMillis by remember {
         mutableLongStateOf(System.currentTimeMillis() - 60L * 60_000L)
     }
     var retroDurationText by remember { mutableStateOf("60") }
     var finishNotes by remember { mutableStateOf<String?>(null) }
+    var historyEditInitialized by remember { mutableStateOf(false) }
+
+    LaunchedEffect(uiState.details?.session?.id, isEditingHistory) {
+        val session = uiState.details?.session ?: return@LaunchedEffect
+        if (isEditingHistory && !historyEditInitialized) {
+            isRetroactive = true
+            retroStartMillis = session.startedAt
+            val end = session.finishedAt ?: (session.startedAt + 60L * 60_000L)
+            val savedMins = ((end - session.startedAt) / 60_000L).toInt().coerceIn(1, 600)
+            retroDurationText = savedMins.toString()
+            finishNotes = session.notes
+            historyEditInitialized = true
+        }
+    }
 
     var plateCalcTargetSet by remember { mutableStateOf<SetEntry?>(null) }
 
@@ -203,8 +228,16 @@ fun ActiveWorkoutScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val subtitleText = if (isEditingHistory) {
+                        val sDate = uiState.details?.session?.startedAt?.let {
+                            SimpleDateFormat("dd MMM, HH:mm", Locale("ru")).format(Date(it))
+                        }.orEmpty()
+                        "Редактирование • $sDate"
+                    } else {
+                        "${formatDuration(uiState.elapsedSec)} • ${uiState.completedSetsCount}/${uiState.totalSetsCount} подх."
+                    }
                     Text(
-                        text = "${formatDuration(uiState.elapsedSec)} • ${uiState.completedSetsCount}/${uiState.totalSetsCount} подх.",
+                        text = subtitleText,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -227,20 +260,54 @@ fun ActiveWorkoutScreen(
                     modifier = Modifier.padding(end = 8.dp)
                 ) {
                     Text(
-                        text = "Завершить",
+                        text = if (isEditingHistory) "Сохранить" else "Завершить",
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
             }
 
             // Smart Rest Timer Banner (pinned when active)
-            if (uiState.restTimer.isRunning) {
+            if (uiState.restTimer.isRunning && !isEditingHistory) {
                 RestTimerBar(
                     timerState = uiState.restTimer,
                     onAdjust = viewModel::adjustRestTimer,
                     onSkip = viewModel::skipRestTimer,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                 )
+            }
+
+            templateSavedMessage?.let { msg ->
+                GlassCard(
+                    elevated = true,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = SuccessGreen,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = { templateSavedMessage = null },
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Закрыть",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
             }
 
             val logs = uiState.details?.exerciseLogs.orEmpty()
@@ -255,16 +322,24 @@ fun ActiveWorkoutScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                items(
+                itemsIndexed(
                     items = logs,
-                    key = { it.id }
-                ) { log ->
+                    key = { _, item -> item.id }
+                ) { index, log ->
                     val ghostSets = uiState.ghostSetsByExerciseId[log.exercise.id].orEmpty()
                     ActiveExerciseCard(
+                        index = index,
+                        totalCount = logs.size,
                         log = log,
                         slangMode = slangMode,
                         ghostSets = ghostSets,
                         prBadgesBySetId = uiState.prBadgesBySetId,
+                        onMoveUp = { viewModel.moveExercise(index, index - 1) },
+                        onMoveDown = { viewModel.moveExercise(index, index + 1) },
+                        onSwapExercise = {
+                            onHapticClick()
+                            swappingLog = log
+                        },
                         onUpdateSet = viewModel::updateSetValues,
                         onCycleSetType = viewModel::cycleSetType,
                         onToggleComplete = { set, ghost ->
@@ -285,7 +360,7 @@ fun ActiveWorkoutScreen(
                     )
                 }
 
-                // Controls: Add exercise & Group Superset
+                // Controls: Add exercise, Group Superset, Save as Template
                 item(key = "workout_actions") {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(
@@ -336,17 +411,44 @@ fun ActiveWorkoutScreen(
                             }
                         }
 
-                        TextButton(
-                            onClick = {
-                                onHapticTick()
-                                showDiscardDialog = true
-                            },
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        ) {
-                            Text(
-                                text = "Отменить тренировку",
-                                color = MaterialTheme.colorScheme.error
-                            )
+                        if (logs.isNotEmpty() && pools.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = {
+                                    onHapticClick()
+                                    showSaveTemplateDialog = true
+                                },
+                                shape = RoundedCornerShape(HardbasychRadii.Button),
+                                border = BorderStroke(1.dp, GlassBorderLight),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.BookmarkAdd,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Сохранить как шаблон",
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        if (!isEditingHistory) {
+                            TextButton(
+                                onClick = {
+                                    onHapticTick()
+                                    showDiscardDialog = true
+                                },
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            ) {
+                                Text(
+                                    text = "Отменить тренировку",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
                     }
                 }
@@ -381,7 +483,11 @@ fun ActiveWorkoutScreen(
             containerColor = SurfaceDark
         ) {
             WorkoutExercisePickerSheet(
+                title = "Добавить в тренировку",
+                subtitle = null,
                 exercises = allExercises,
+                initialMuscleFilter = null,
+                excludedExerciseId = null,
                 onSelect = { exercise ->
                     onHapticClick()
                     viewModel.addExercise(exercise.id)
@@ -390,6 +496,45 @@ fun ActiveWorkoutScreen(
                 onHapticTick = onHapticTick
             )
         }
+    }
+
+    // Swap Exercise Bottom Sheet (analogs shown first, search works across ALL exercises!)
+    swappingLog?.let { targetLog ->
+        ModalBottomSheet(
+            onDismissRequest = { swappingLog = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = SurfaceDark
+        ) {
+            WorkoutExercisePickerSheet(
+                title = "Заменить упражнение",
+                subtitle = "Вместо: ${targetLog.exercise.displayTitle(slangMode)} (поиск идёт по всей базе)",
+                exercises = allExercises,
+                initialMuscleFilter = targetLog.exercise.primaryMuscle,
+                excludedExerciseId = targetLog.exercise.id,
+                onSelect = { replacement ->
+                    viewModel.swapExercise(targetLog.id, replacement.id)
+                    swappingLog = null
+                },
+                onHapticTick = onHapticTick
+            )
+        }
+    }
+
+    // Save Current Workout as Template Dialog
+    if (showSaveTemplateDialog && pools.isNotEmpty()) {
+        SaveAsTemplateDialog(
+            pools = pools,
+            initialName = uiState.details?.session?.name.orEmpty(),
+            onDismiss = { showSaveTemplateDialog = false },
+            onSave = { poolId, templateName ->
+                showSaveTemplateDialog = false
+                viewModel.saveAsTemplate(poolId, templateName) {
+                    val poolName = pools.firstOrNull { it.id == poolId }?.name.orEmpty()
+                    templateSavedMessage = "Шаблон «$templateName» сохранён в пул «$poolName»"
+                }
+            },
+            onHapticTick = onHapticTick
+        )
     }
 
     // Superset Dialog
@@ -428,7 +573,7 @@ fun ActiveWorkoutScreen(
         AlertDialog(
             onDismissRequest = { showFinishDialog = false },
             containerColor = SurfaceDark,
-            title = { Text("Завершить тренировку?") },
+            title = { Text(if (isEditingHistory) "Сохранить изменения?" else "Завершить тренировку?") },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -448,24 +593,26 @@ fun ActiveWorkoutScreen(
                         )
                     }
 
-                    // Retroactive Mode Toggle
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Задним числом",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Switch(
-                            checked = isRetroactive,
-                            onCheckedChange = {
-                                onHapticTick()
-                                isRetroactive = it
-                            }
-                        )
+                    // Retroactive Mode Toggle (always on when editing past history)
+                    if (!isEditingHistory) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Задним числом",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Switch(
+                                checked = isRetroactive,
+                                onCheckedChange = {
+                                    onHapticTick()
+                                    isRetroactive = it
+                                }
+                            )
+                        }
                     }
 
                     if (isRetroactive) {
@@ -820,10 +967,15 @@ private fun TimerChipButton(
 
 @Composable
 private fun ActiveExerciseCard(
+    index: Int,
+    totalCount: Int,
     log: ActiveExerciseLog,
     slangMode: Boolean,
     ghostSets: List<SetEntry>,
     prBadgesBySetId: Map<Long, String>,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onSwapExercise: () -> Unit,
     onUpdateSet: (SetEntry) -> Unit,
     onCycleSetType: (SetEntry) -> Unit,
     onToggleComplete: (SetEntry, SetEntry?) -> Unit,
@@ -919,32 +1071,69 @@ private fun ActiveExerciseCard(
                     )
                 }
             }
-            if (log.exercise.metricType == MetricType.WEIGHT_REPS) {
-                val targetSetForCalc = log.sets.firstOrNull { !it.isCompleted } ?: log.sets.lastOrNull()
-                if (targetSetForCalc != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (totalCount > 1) {
                     IconButton(
-                        onClick = { onOpenPlateCalc(targetSetForCalc) },
-                        modifier = Modifier.size(34.dp)
+                        onClick = onMoveUp,
+                        enabled = index > 0,
+                        modifier = Modifier.size(30.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.FitnessCenter,
-                            contentDescription = "Калькулятор блинов",
-                            tint = MaterialTheme.colorScheme.primary,
+                            imageVector = Icons.Rounded.KeyboardArrowUp,
+                            contentDescription = "Выше",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onMoveDown,
+                        enabled = index < totalCount - 1,
+                        modifier = Modifier.size(30.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Ниже",
                             modifier = Modifier.size(18.dp)
                         )
                     }
                 }
-            }
-            IconButton(
-                onClick = onRemoveExercise,
-                modifier = Modifier.size(32.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "Убрать упражнение",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
+                IconButton(
+                    onClick = onSwapExercise,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SwapHoriz,
+                        contentDescription = "Заменить упражнение",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                if (log.exercise.metricType == MetricType.WEIGHT_REPS) {
+                    val targetSetForCalc = log.sets.firstOrNull { !it.isCompleted } ?: log.sets.lastOrNull()
+                    if (targetSetForCalc != null) {
+                        IconButton(
+                            onClick = { onOpenPlateCalc(targetSetForCalc) },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FitnessCenter,
+                                contentDescription = "Калькулятор блинов",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+                IconButton(
+                    onClick = onRemoveExercise,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = "Убрать упражнение",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
 
@@ -1709,19 +1898,95 @@ private fun SupersetSelectionDialog(
 }
 
 @Composable
+private fun SaveAsTemplateDialog(
+    pools: List<WorkoutPool>,
+    initialName: String,
+    onDismiss: () -> Unit,
+    onSave: (poolId: Long, templateName: String) -> Unit,
+    onHapticTick: () -> Unit
+) {
+    var templateName by remember(initialName) { mutableStateOf(initialName) }
+    var selectedPoolId by remember(pools) { mutableLongStateOf(pools.first().id) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceDark,
+        title = { Text("Сохранить как шаблон") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = templateName,
+                    onValueChange = { templateName = it },
+                    label = { Text("Название шаблона") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(HardbasychRadii.Input),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = SurfaceGlassElevated,
+                        unfocusedContainerColor = SurfaceGlassElevated,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = GlassBorderLight
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text(
+                    text = "Выберите пул",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(pools, key = { it.id }) { pool ->
+                        GlassFilterChip(
+                            label = pool.name,
+                            selected = selectedPoolId == pool.id,
+                            onClick = {
+                                onHapticTick()
+                                selectedPoolId = pool.id
+                            }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val finalName = templateName.trim().ifEmpty { "Новый шаблон" }
+                    onSave(selectedPoolId, finalName)
+                }
+            ) {
+                Text("Сохранить")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Отмена")
+            }
+        }
+    )
+}
+
+@Composable
 private fun WorkoutExercisePickerSheet(
+    title: String,
+    subtitle: String?,
     exercises: List<Exercise>,
+    initialMuscleFilter: MuscleGroup?,
+    excludedExerciseId: Long?,
     onSelect: (Exercise) -> Unit,
     onHapticTick: () -> Unit
 ) {
     val slangMode = LocalSlangMode.current
     var query by remember { mutableStateOf("") }
-    var selectedMuscle by remember { mutableStateOf<MuscleGroup?>(null) }
+    var selectedMuscle by remember(initialMuscleFilter) { mutableStateOf(initialMuscleFilter) }
 
-    val filtered = remember(exercises, query, selectedMuscle) {
+    val filtered = remember(exercises, query, selectedMuscle, excludedExerciseId) {
         val trimmed = query.trim()
         exercises.filter { ex ->
-            val matchesMuscle = selectedMuscle == null ||
+            if (excludedExerciseId != null && ex.id == excludedExerciseId) return@filter false
+            // При вводе текста поиск идёт по ВСЕЙ базе упражнений, а не только по фильтру мышц
+            val matchesMuscle = trimmed.isNotEmpty() || selectedMuscle == null ||
                 ex.primaryMuscle == selectedMuscle ||
                 selectedMuscle in ex.secondaryMuscles
             val matchesQuery = trimmed.isEmpty() ||
@@ -1740,15 +2005,24 @@ private fun WorkoutExercisePickerSheet(
     ) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             Text(
-                text = "Добавить в тренировку",
+                text = title,
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Spacer(modifier = Modifier.height(10.dp))
             GlassSearchBar(
                 query = query,
                 onQueryChange = { query = it },
-                placeholder = "Поиск: жим, становая, планка..."
+                placeholder = "Поиск по всей базе: жим, тяга, планка..."
             )
         }
 

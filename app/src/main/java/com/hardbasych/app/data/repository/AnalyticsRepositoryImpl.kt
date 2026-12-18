@@ -13,6 +13,7 @@ import com.hardbasych.app.domain.model.LoggedExerciseSummary
 import com.hardbasych.app.domain.model.MetricType
 import com.hardbasych.app.domain.model.MuscleDistributionItem
 import com.hardbasych.app.domain.model.MuscleGroup
+import com.hardbasych.app.domain.model.WeightRepsPoint
 import com.hardbasych.app.domain.repository.AnalyticsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -223,9 +224,29 @@ class AnalyticsRepositoryImpl @Inject constructor(
             )
         }
 
+        val bestWeightByReps = mutableMapOf<Int, Float>()
+        matchingLogs.forEach { log ->
+            val rawSets = setsByLog[log.id].orEmpty()
+            val effectiveSets = rawSets.filter { it.isCompleted }.ifEmpty { rawSets }
+            effectiveSets.forEach { set ->
+                val w = set.weight ?: return@forEach
+                val r = set.reps ?: return@forEach
+                if (w > 0f && r > 0) {
+                    val currentMax = bestWeightByReps[r] ?: 0f
+                    if (w > currentMax) {
+                        bestWeightByReps[r] = w
+                    }
+                }
+            }
+        }
+        val weightByReps = bestWeightByReps.entries
+            .sortedBy { it.key }
+            .map { (reps, maxW) -> WeightRepsPoint(reps = reps, maxWeightKg = maxW) }
+
         ExerciseAnalyticsData(
             exercise = exercise,
-            points = points
+            points = points,
+            weightByReps = weightByReps
         )
     }
 
